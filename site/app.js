@@ -234,8 +234,7 @@ function renderLive(draw) {
   const el = $("live");
   if (!draw) { el.innerHTML = `<div class="card"><h2>Kupongen</h2><div class="empty">Kunde inte hämta omgången från Svenska Spel.</div></div>`; return; }
   const coupon = state.coupons.find((c) => c.drawNumber === draw.drawNumber);
-  const started = draw.events.some((e) => e.status !== "NotStarted" || e.final);
-  const mode = store.get("stryket.view") ?? (started ? "kompakt" : "odds");
+  const mode = store.get("stryket.view") ?? "kompakt"; // Resultat är förvalt
   const showOdds = mode === "odds";
   const toggle = `<div class="toggle">
       <button data-mode="kompakt" class="${showOdds ? "" : "on"}">Resultat</button>
