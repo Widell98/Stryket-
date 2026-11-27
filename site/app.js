@@ -1,5 +1,5 @@
 import { readCoupon } from "./ocr.js";
-import { decryptToken, savedCode, saveCode, forgetCode } from "./groupkey.js";
+import { decryptToken, checkAccess, savedCode, saveCode } from "./groupkey.js";
 
 // Stryket – klientlogik. Läser config.json + data/state.json (byggs av GitHub Actions).
 const $ = (id) => document.getElementById(id);
@@ -222,7 +222,7 @@ function renderSubmit() {
       <span class="hint" id="rowInfo"></span>
     </div>
     <p class="hint" id="sendStatus">${config.submit
-      ? "Första gången frågar sidan efter gruppkoden. Kupongen syns här inom ett par minuter."
+      ? "Kupongen syns här inom ett par minuter."
       : "Knappen öppnar ett färdigifyllt ärende på GitHub – tryck <b>Submit</b> där."}${existing ? " En kupong finns redan för omgången – skickar du en ny ersätts den." : ""}</p>`;
 
   const update = () => {
@@ -242,14 +242,14 @@ function renderSubmit() {
     if (!config.submit) return; // ingen gruppkod uppsatt: länken till GitHub används
     ev.preventDefault();
     const status = $("sendStatus"), btn = $("sendBtn");
-    let code = savedCode() || prompt("Gruppkod (fråga i gruppchatten):");
+    let code = savedCode() || prompt("Gängets kod:");
     if (!code) return;
     btn.setAttribute("aria-disabled", "true");
     status.textContent = "Skickar…";
     try {
       let token;
       try { token = await decryptToken(config.submit, code); }
-      catch { forgetCode(); throw new Error("Fel gruppkod."); }
+      catch { throw new Error("Kunde inte låsa upp sändningen – admin behöver köra setup-sidan med samma kod som för sidan."); }
       const who = $("who").value;
       const body = [
         "### Spelare", "", who, "",
@@ -390,7 +390,32 @@ async function load() {
   setTimeout(() => load().catch(console.error), isLive ? 60e3 : 5 * 60e3);
 }
 
-load().catch((err) => {
+// ---------- Låsskärm ----------
+async function unlock() {
+  const cfg = await fetch(`config.json?t=${Date.now()}`).then((r) => r.json());
+  const open = () => document.body.classList.remove("locked");
+  if (!cfg.access) return open(); // inget lås konfigurerat
+  const saved = savedCode();
+  if (saved && (await checkAccess(cfg.access, saved))) return open();
+  $("lockCode").focus();
+  await new Promise((resolve) => {
+    $("lockForm").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const code = $("lockCode").value;
+      $("lockMsg").textContent = "Kollar…";
+      if (await checkAccess(cfg.access, code)) {
+        saveCode(code.trim().toLowerCase());
+        document.body.classList.remove("locked");
+        resolve();
+      } else {
+        $("lockMsg").textContent = "Fel kod.";
+        $("lockForm").classList.remove("shake"); void $("lockForm").offsetWidth; $("lockForm").classList.add("shake");
+      }
+    });
+  });
+}
+
+unlock().then(load).catch((err) => {
   console.error(err);
   $("updated").textContent = "Kunde inte ladda data";
 });

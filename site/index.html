@@ -4,11 +4,21 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Stryket</title>
+  <meta name="robots" content="noindex, nofollow" />
   <meta name="description" content="Stryktipsgänget – vems tur det är, livekupong, kassa och statistik." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚽</text></svg>" />
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body class="locked">
+  <div id="lock" class="lock">
+    <form class="card lock-card" id="lockForm" autocomplete="off">
+      <div class="brand" style="font-size:28px">Stryket<span class="dot">.</span></div>
+      <p class="muted">Skriv gängets kod för att komma in.</p>
+      <input type="password" id="lockCode" placeholder="Kod" autocapitalize="off" autocorrect="off" spellcheck="false" />
+      <button class="btn" type="submit">Lås upp</button>
+      <p class="hint" id="lockMsg"></p>
+    </form>
+  </div>
   <header class="top">
     <div class="wrap top-inner">
       <div class="brand">Stryket<span class="dot">.</span></div>

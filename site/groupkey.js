@@ -27,6 +27,13 @@ export async function decryptToken(blob, code) {
   return dec.decode(plain);
 }
 
+// Kontrollera sidans kod mot ett saltat hashvärde i config.json ("access")
+export async function checkAccess(access, code) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(code.trim().toLowerCase()), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: unb64(access.salt), iterations: access.iterations, hash: "SHA-256" }, base, 256);
+  return b64(bits) === access.hash;
+}
+
 const STORE = "stryket.gruppkod";
 export const savedCode = () => { try { return localStorage.getItem(STORE); } catch { return null; } };
 export const saveCode = (c) => { try { localStorage.setItem(STORE, c); } catch {} };

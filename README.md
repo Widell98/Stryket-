@@ -15,12 +15,22 @@ Sidan för vårt stryktipsgäng: vems tur det är, live-följning av veckans kup
 | Spara | `.github/workflows/coupon.yml` kör `scripts/parse-coupon.mjs`, som sparar kupongen i `data/coupons/<omgång>.json`, svarar i ärendet och stänger det. (Valfritt: saknas rader men finns en bild och secret `ANTHROPIC_API_KEY`, läses bilden av med Claude som reserv.) |
 | Kassa | Räknas fram i `config.json` → `kassa`: 2 000 kr i nov 2026 och +2 000 kr den 1:a varje månad. Insatserna betalar var och en själv, så de påverkar inte kassan – men vinster läggs till (`addWinnings`). Engångsposter läggs i `adjustments`, t.ex. `{ "date": "2027-01-10", "amount": -500, "note": "Uttag" }`. |
 
+## Kod till sidan
+
+Sidan är låst med gängets kod (just nu en saltad hash i `config.json` → `"access"`). Koden skrivs in en gång per telefon.
+Det är ett lås på sidan, inte ett riktigt skydd: repot är publikt, så den som letar i koden kan se kuponger och statistik.
+Byt kod: kör `node -e` -skriptet nedan med ny kod och ersätt `"access"`, och kör setup-sidan igen med samma kod.
+
+```bash
+node -e 'const c=require("crypto"),s=c.randomBytes(16);console.log(JSON.stringify({salt:s.toString("base64"),iterations:200000,hash:c.pbkdf2Sync(process.argv[1].trim().toLowerCase(),s,200000,32,"sha256").toString("base64")}))' NYKOD
+```
+
 ## Engångsinställningar på GitHub
 
 1. **Settings → Pages → Source: GitHub Actions.**
 2. *(Valfritt)* **Settings → Secrets → Actions:** `ANTHROPIC_API_KEY` – bara som reserv om man skickar en bild utan rader. Behövs inte för vanlig användning.
-3. **Gruppkod (så att alla kan skicka kuponger utan GitHub-konto):** öppna `https://widell98.github.io/Stryket-/setup.html` och följ stegen. Den skapar en krypterad nyckel som läggs i `config.json` under `"submit"`. Dela gruppkoden i gruppchatten – första gången någon skickar en kupong frågar sidan efter den, sedan kommer telefonen ihåg den.
-   *Nyckeln får bara skapa ärenden i det här repot. Byt gruppkod/nyckel genom att köra setup-sidan igen.*
+3. **Skicka kuponger utan GitHub-konto:** öppna `https://widell98.github.io/Stryket-/setup.html` och följ stegen med **samma kod som till sidan**. Den skapar en krypterad nyckel som läggs i `config.json` under `"submit"`.
+   *Nyckeln får bara skapa ärenden i det här repot. Ny nyckel: kör setup-sidan igen.*
 4. Kör **Actions → Bygg och publicera sidan → Run workflow** första gången.
 
 ## Rätta en kupong

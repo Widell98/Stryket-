@@ -145,3 +145,13 @@ tr.lead td:first-child::after { content: " 👑"; }
   .pill .v { font-size: 18px; }
   .pill .l { font-size: 11px; }
 }
+
+/* Låsskärm */
+.lock { display: none; min-height: 100vh; place-items: center; padding: 16px; }
+body.locked .lock { display: grid; }
+body.locked .top, body.locked main, body.locked .foot { display: none; }
+.lock-card { width: 100%; max-width: 360px; display: grid; gap: 12px; text-align: center; }
+.lock-card input { font: inherit; font-size: 17px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); text-align: center; }
+.lock-card .btn { justify-content: center; }
+.shake { animation: shake .3s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
