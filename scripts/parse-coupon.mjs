@@ -44,12 +44,12 @@ const normPick = (s) => {
 };
 function parseRows(text) {
   if (!text) return null;
-  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = text.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("```"));
   let tokens;
   if (lines.length >= 13) {
     tokens = lines.map((l) => l.replace(/^\d{1,2}\s*[.:)\-]\s*/, "")).map((l) => (l.match(/[1Xx2]{1,3}/g) ?? []).pop() ?? "");
   } else {
-    tokens = text.split(/[\s,;|]+/).filter(Boolean);
+    tokens = lines.join(" ").split(/[\s,;|]+/).filter(Boolean);
   }
   const picks = tokens.map(normPick).filter(Boolean);
   return picks.length === 13 ? picks : null;

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Stryket – gruppkod</title>
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    textarea, input[type=password] { width: 100%; font: 13px/1.4 ui-monospace, monospace; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+    ol li { margin-bottom: 8px; }
+    label { display: block; font-weight: 600; margin: 14px 0 6px; }
+  </style>
+</head>
+<body>
+  <main class="wrap" style="padding-top:24px">
+    <section class="card">
+      <h2>Sätt upp gruppkod <small>för admin</small></h2>
+      <p class="muted">Gör så att kompisarna kan skicka kuponger direkt från sidan utan GitHub-konto. Allt krypteras här i din webbläsare – nyckeln skickas ingenstans.</p>
+      <ol>
+        <li>Skapa en nyckel på <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>:
+          <br>• <b>Repository access:</b> Only select repositories → <b>Stryket-</b>
+          <br>• <b>Permissions → Repository → Issues:</b> Read and write (inget annat)
+          <br>• <b>Expiration:</b> så långt som går (t.ex. 1 år)</li>
+        <li>Klistra in nyckeln och välj en gruppkod nedan (minst 10 tecken – t.ex. tre ord).</li>
+        <li>Kopiera resultatet och klistra in det i <code>config.json</code> som <code>"submit"</code> (se nedan).</li>
+      </ol>
+      <label for="tok">GitHub-nyckel (github_pat_…)</label>
+      <input type="password" id="tok" autocomplete="off" />
+      <label for="code">Gruppkod</label>
+      <input type="text" id="code" autocomplete="off" placeholder="t.ex. gul-bomb-tolva" style="width:100%" />
+      <div class="actions"><button class="btn" id="go">🔒 Kryptera</button></div>
+      <p class="hint" id="msg"></p>
+      <label for="out">Lägg in i config.json</label>
+      <textarea id="out" rows="7" readonly></textarea>
+      <p class="hint">Öppna <a id="edit" target="_blank" rel="noopener">config.json på GitHub</a> → pennan → lägg till raden <code>"submit": { … },</code> överst inne i klamrarna → <b>Commit changes</b>. Sidan byggs om automatiskt.</p>
+    </section>
+  </main>
+  <script type="module">
+    import { encryptToken, decryptToken } from "./groupkey.js";
+    const $ = (id) => document.getElementById(id);
+    const cfg = await fetch("config.json?t=" + Date.now()).then((r) => r.json()).catch(() => ({ repo: "Widell98/Stryket-" }));
+    $("edit").href = `https://github.com/${cfg.repo}/edit/main/config.json`;
+    $("go").onclick = async () => {
+      const tok = $("tok").value.trim(), code = $("code").value.trim();
+      if (!/^(github_pat_|ghp_)/.test(tok)) return ($("msg").textContent = "Det ser inte ut som en GitHub-nyckel.");
+      if (code.length < 10) return ($("msg").textContent = "Välj en gruppkod på minst 10 tecken.");
+      $("msg").textContent = "Krypterar…";
+      const blob = await encryptToken(tok, code);
+      if ((await decryptToken(blob, code)) !== tok) return ($("msg").textContent = "Något gick fel, försök igen.");
+      $("out").value = `"submit": ${JSON.stringify(blob, null, 2)},`;
+      $("tok").value = "";
+      $("msg").textContent = "Klart! Dela gruppkoden med gänget (t.ex. i gruppchatten).";
+    };
+  </script>
+</body>
+</html>

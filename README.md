@@ -19,7 +19,8 @@ Sidan för vårt stryktipsgäng: vems tur det är, live-följning av veckans kup
 
 1. **Settings → Pages → Source: GitHub Actions.**
 2. *(Valfritt)* **Settings → Secrets → Actions:** `ANTHROPIC_API_KEY` – bara som reserv om man skickar en bild utan rader. Behövs inte för vanlig användning.
-3. **Settings → Collaborators:** lägg till Wilmer, Jakob och Fredrik. Bara ägare/collaborators kan lägga in kuponger.
+3. **Gruppkod (så att alla kan skicka kuponger utan GitHub-konto):** öppna `https://widell98.github.io/Stryket-/setup.html` och följ stegen. Den skapar en krypterad nyckel som läggs i `config.json` under `"submit"`. Dela gruppkoden i gruppchatten – första gången någon skickar en kupong frågar sidan efter den, sedan kommer telefonen ihåg den.
+   *Nyckeln får bara skapa ärenden i det här repot. Byt gruppkod/nyckel genom att köra setup-sidan igen.*
 4. Kör **Actions → Bygg och publicera sidan → Run workflow** första gången.
 
 ## Rätta en kupong

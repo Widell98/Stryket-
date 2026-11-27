@@ -1,4 +1,5 @@
 import { readCoupon } from "./ocr.js";
+import { decryptToken, savedCode, saveCode, forgetCode } from "./groupkey.js";
 
 // Stryket – klientlogik. Läser config.json + data/state.json (byggs av GitHub Actions).
 const $ = (id) => document.getElementById(id);
@@ -220,7 +221,9 @@ function renderSubmit() {
       <a class="btn" id="sendBtn" target="_blank" rel="noopener">✅ Skicka kupongen</a>
       <span class="hint" id="rowInfo"></span>
     </div>
-    <p class="hint">Knapparna öppnar ett färdigifyllt ärende på GitHub (du behöver vara inloggad och tillagd i repot). Tryck <b>Submit</b> där (klistra gärna in screenshoten också) – kupongen syns här inom ett par minuter.${existing ? " En kupong finns redan för omgången – skickar du en ny ersätts den." : ""}</p>`;
+    <p class="hint" id="sendStatus">${config.submit
+      ? "Första gången frågar sidan efter gruppkoden. Kupongen syns här inom ett par minuter."
+      : "Knappen öppnar ett färdigifyllt ärende på GitHub – tryck <b>Submit</b> där."}${existing ? " En kupong finns redan för omgången – skickar du en ny ersätts den." : ""}</p>`;
 
   const update = () => {
     const who = $("who").value;
@@ -233,6 +236,44 @@ function renderSubmit() {
     send.href = `${common}&rader=${encodeURIComponent(picks.map((p, i) => `${i + 1}. ${p}`).join("\n"))}`;
     send.setAttribute("aria-disabled", String(!filled));
   };
+
+  // Skicka direkt från sidan med gruppkoden (inget GitHub-konto behövs)
+  $("sendBtn").addEventListener("click", async (ev) => {
+    if (!config.submit) return; // ingen gruppkod uppsatt: länken till GitHub används
+    ev.preventDefault();
+    const status = $("sendStatus"), btn = $("sendBtn");
+    let code = savedCode() || prompt("Gruppkod (fråga i gruppchatten):");
+    if (!code) return;
+    btn.setAttribute("aria-disabled", "true");
+    status.textContent = "Skickar…";
+    try {
+      let token;
+      try { token = await decryptToken(config.submit, code); }
+      catch { forgetCode(); throw new Error("Fel gruppkod."); }
+      const who = $("who").value;
+      const body = [
+        "### Spelare", "", who, "",
+        "### Omgång (valfritt)", "", String(draw.drawNumber), "",
+        "### Rader", "", picks.map((p, i) => `${i + 1}. ${p}`).join("\n"), "",
+        "### Screenshot", "", "_No response_", "",
+        "_Skickad från sidan._",
+      ].join("\n");
+      const res = await fetch(`https://api.github.com/repos/${repoSlug()}/issues`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "content-type": "application/json" },
+        body: JSON.stringify({ title: `Kupong ${draw.name.replace("Stryktipset ", "")} – ${who}`, body, labels: ["kupong"] }),
+      });
+      if (res.status === 401) throw new Error("Nyckeln har gått ut – säg till admin att göra en ny på setup-sidan.");
+      if (!res.ok) throw new Error(`GitHub svarade ${res.status}.`);
+      const issue = await res.json();
+      saveCode(code);
+      status.innerHTML = `✅ Skickad! Kupongen syns här om ett par minuter. (<a href="${issue.html_url}" target="_blank" rel="noopener">detaljer</a>)`;
+    } catch (err) {
+      status.textContent = `❌ ${err.message}`;
+    } finally {
+      btn.setAttribute("aria-disabled", "false");
+    }
+  });
   el.querySelectorAll(".picker .sign").forEach((b) => {
     const toggle = () => {
       const i = Number(b.dataset.i), s = b.dataset.s;
