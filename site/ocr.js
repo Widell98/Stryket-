@@ -132,6 +132,7 @@ export async function readCoupon(files, draw, onStatus = () => {}) {
       const nameWords = l.words.filter((w) => nameScore(w.text, draw.events[p.ei]) > 0 || w.x1 < W * 0.55);
       rows.push({ ei: p.ei, y: l.cy, nameEnd: Math.max(...nameWords.map((w) => w.x1)) });
     }
+    if (window.__ocrDebug) console.log("OCR-rader:", JSON.stringify(lines.map((l) => [Math.round(l.cy), l.text])), "kopplade:", JSON.stringify(rows.map((r) => r.ei + 1)));
     if (!rows.length) throw new Error("Hittade inga lagnamn från omgången i bilden. Är det rätt omgång?");
 
     // --- 2. Pixelanalys: hitta ifyllda rutor längs varje rad ---
@@ -159,7 +160,11 @@ export async function readCoupon(files, draw, onStatus = () => {}) {
         else if (start >= 0) {
           if (x < sw && ++holes < textH * 0.35) continue; // hoppa över siffran mitt i rutan
           const end = x - holes;
-          if (end - start >= textH * 0.6) runs.push({ cx: x0 + (start + end) / 2, w: end - start });
+          // Täckningsgrad över hela området: ifylld ruta ≈ helt täckt, tom ruta med ram/siffra ≈ glest
+          let fill = 0;
+          for (let k = start; k < end; k++) fill += f[k];
+          fill /= Math.max(1, end - start);
+          if (end - start >= textH * 0.6 && fill > 0.72) runs.push({ cx: x0 + (start + end) / 2, w: end - start });
           start = -1; holes = 0;
         }
       }
