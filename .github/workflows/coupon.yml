@@ -1,0 +1,63 @@
+name: Spara kupong
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: coupon
+  cancel-in-progress: false
+
+jobs:
+  save:
+    # Bara kupong-ärenden från repots ägare/medlemmar (så inga främlingar kan lägga in rader)
+    if: >-
+      (contains(github.event.issue.labels.*.name, 'kupong') || startsWith(github.event.issue.title, 'Kupong')) &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Läs kupongen (rader eller screenshot)
+        id: parse
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_USER: ${{ github.event.issue.user.login }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SUMMARY_FILE: ${{ runner.temp }}/summary.md
+        run: node scripts/parse-coupon.mjs
+      - name: Spara i repot
+        if: success()
+        run: |
+          git config user.name "stryket-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/coupons
+          if git diff --cached --quiet; then echo "Inget nytt"; exit 0; fi
+          git commit -m "Kupong från #${{ github.event.issue.number }}"
+          git pull --rebase origin main
+          git push origin HEAD:main
+      - name: Publicera om sidan
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages.yml --ref main
+      - name: Svara i ärendet
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue comment ${{ github.event.issue.number }} --body-file "${{ runner.temp }}/summary.md" || true
+          if [ "${{ steps.parse.outcome }}" = "success" ]; then
+            gh issue close ${{ github.event.issue.number }} --reason completed || true
+          fi

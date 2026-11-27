@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Stryket</title>
+  <meta name="description" content="Stryktipsgänget – vems tur det är, livekupong, kassa och statistik." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚽</text></svg>" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-inner">
+      <div class="brand">Stryket<span class="dot">.</span></div>
+      <div class="updated" id="updated">Laddar…</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="grid-hero">
+      <article class="card hero" id="turn"></article>
+      <article class="card kassa" id="kassa"></article>
+    </section>
+
+    <section class="card" id="live"></section>
+
+    <section class="card" id="submit"></section>
+
+    <section class="card" id="stats"></section>
+
+    <section class="card" id="history"></section>
+  </main>
+
+  <footer class="wrap foot">
+    Data från Svenska Spels öppna API. Sidan uppdateras var 5:e minut under lördagar.
+  </footer>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>

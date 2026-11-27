@@ -1,0 +1,15 @@
+{
+  "name": "stryket",
+  "version": "1.0.0",
+  "description": "Stryktipsgänget",
+  "scripts": {
+    "build": "node scripts/build-data.mjs",
+    "serve": "npm run build && npx --yes http-server site -p 8080 -c-1"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "zod": "^4.6.7"
+  },
+  "private": true,
+  "type": "module"
+}

@@ -1,0 +1,31 @@
+name: Kupong
+description: Lägg in veckans stryktips – med screenshot eller ifyllda rader
+title: "Kupong"
+labels: ["kupong"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Klistra in en **screenshot** av kupongen från Svenska Spel-appen, **eller** fyll i de 13 raderna.
+        Ifyllda rader går före screenshoten. Kupongen sparas automatiskt och syns på sidan inom några minuter.
+  - type: input
+    id: spelare
+    attributes:
+      label: Spelare
+      description: Erik, Wilmer, Jakob eller Fredrik. Lämna tomt så används veckans spelare enligt rotationen.
+  - type: input
+    id: omgang
+    attributes:
+      label: Omgång (valfritt)
+      description: Omgångsnummer hos Svenska Spel, t.ex. 4981. Lämna tomt för veckans omgång.
+  - type: textarea
+    id: rader
+    attributes:
+      label: Rader
+      description: "En rad per match, t.ex. `1. 1X`, `2. 2` … `13. 12`. Lämna tomt om du bifogar screenshot."
+      render: text
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Dra in eller klistra in bilden här (helst hela kupongen i en bild).

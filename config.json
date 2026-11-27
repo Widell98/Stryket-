@@ -1,0 +1,13 @@
+{
+  "repo": "Widell98/Stryket-",
+  "players": ["Erik", "Wilmer", "Jakob", "Fredrik"],
+  "rotationAnchor": { "date": "2026-11-28", "player": "Erik" },
+  "kassa": {
+    "startMonth": "2026-11",
+    "startAmount": 2000,
+    "monthlyDeposit": 2000,
+    "depositDay": 1,
+    "deductBetsAndAddWinnings": true,
+    "adjustments": []
+  }
+}
