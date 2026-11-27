@@ -10,14 +10,15 @@ Sidan för vårt stryktipsgäng: vems tur det är, live-följning av veckans kup
 |---|---|
 | Sidan | Statisk sida i `site/`, publiceras med GitHub Pages via `.github/workflows/pages.yml`. |
 | Matcher & liveresultat | `scripts/build-data.mjs` hämtar från Svenska Spels öppna API och bygger `site/data/state.json`. Körs var 5:e minut på lördagar (14–22) och två gånger per dag annars. |
-| Lägga in kupong | På sidan: tryck **📸 Ladda upp screenshot** (eller fyll i tecknen och tryck **Skicka ifyllda rader**). Det öppnar ett färdigifyllt GitHub-ärende – klistra in screenshoten och tryck *Submit*. |
-| Läsa screenshot | `.github/workflows/coupon.yml` kör `scripts/parse-coupon.mjs`, som läser av kupongen med Claude, sparar den i `data/coupons/<omgång>.json`, svarar i ärendet och stänger det. |
+| Lägga in kupong | På sidan: tryck **📸 Läs in screenshot**. Bilden läses av direkt i webbläsaren (`site/ocr.js`) och tecknen fylls i. Kontrollera, tryck **✅ Skicka kupongen** → ett färdigifyllt GitHub-ärende öppnas → *Submit*. |
+| Hur bilden läses | Gratis och lokalt, ingen AI-tjänst: **Tesseract.js (OCR)** läser lagnamnen för att veta vilken rad som är vilken match, och **pixelanalys** hittar de ifyllda rutorna. Kolumnerna 1/X/2 är de x-positioner där ifyllda rutor återkommer rad efter rad. |
+| Spara | `.github/workflows/coupon.yml` kör `scripts/parse-coupon.mjs`, som sparar kupongen i `data/coupons/<omgång>.json`, svarar i ärendet och stänger det. (Valfritt: saknas rader men finns en bild och secret `ANTHROPIC_API_KEY`, läses bilden av med Claude som reserv.) |
 | Kassa | Räknas fram i `config.json` → `kassa`: 2 000 kr i nov 2026 och +2 000 kr den 1:a varje månad. Insatserna betalar var och en själv, så de påverkar inte kassan – men vinster läggs till (`addWinnings`). Engångsposter läggs i `adjustments`, t.ex. `{ "date": "2027-01-10", "amount": -500, "note": "Uttag" }`. |
 
 ## Engångsinställningar på GitHub
 
 1. **Settings → Pages → Source: GitHub Actions.**
-2. **Settings → Secrets and variables → Actions → New repository secret:** `ANTHROPIC_API_KEY` (behövs bara för screenshot-läsningen; ifyllda rader funkar utan).
+2. *(Valfritt)* **Settings → Secrets → Actions:** `ANTHROPIC_API_KEY` – bara som reserv om man skickar en bild utan rader. Behövs inte för vanlig användning.
 3. **Settings → Collaborators:** lägg till Wilmer, Jakob och Fredrik. Bara ägare/collaborators kan lägga in kuponger.
 4. Kör **Actions → Bygg och publicera sidan → Run workflow** första gången.
 

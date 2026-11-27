@@ -1,3 +1,5 @@
+import { readCoupon } from "./ocr.js";
+
 // Stryket – klientlogik. Läser config.json + data/state.json (byggs av GitHub Actions).
 const $ = (id) => document.getElementById(id);
 const kr = (n) => `${Math.round(n).toLocaleString("sv-SE")} kr`;
@@ -199,24 +201,26 @@ function renderSubmit() {
 
   el.innerHTML = `
     <h2>Lägg in kupong <small>${esc(draw.name)}</small></h2>
-    <p class="muted" style="margin-top:-4px">Enklast: ta en <b>screenshot</b> av kupongen i Svenska Spel-appen och klistra in den i GitHub – den läses av automatiskt. Eller tryck i tecknen här.</p>
+    <p class="muted" style="margin-top:-4px">Ta en <b>screenshot</b> av kupongen i Svenska Spel-appen och läs in den här – tecknen fylls i automatiskt (bilden läses i din telefon, inget skickas iväg). Kontrollera och tryck <b>Skicka</b>. Du kan också trycka i tecknen själv.</p>
     <div class="form-row">
       <label for="who">Spelare</label>
       <select id="who">${config.players.map((p) => `<option ${p === defaultPlayer ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
     </div>
-    <div class="actions" style="margin:0 0 14px">
-      <a class="btn" id="shotBtn" target="_blank" rel="noopener">📸 Ladda upp screenshot</a>
+    <div class="actions" style="margin:0 0 6px">
+      <label class="btn" for="shotFile">📸 Läs in screenshot</label>
+      <input type="file" id="shotFile" accept="image/*" multiple hidden />
     </div>
+    <p class="hint" id="ocrStatus" style="margin:0 0 14px">Får inte hela kupongen plats? Välj flera bilder samtidigt.</p>
     <ul class="matches picker">${draw.events.map((e, i) => `
       <li class="match"><span class="n">${e.n}</span>
         <div class="teams">${esc(e.home)} – ${esc(e.away)}<small>${e.odds ? `Odds ${e.odds["1"]} / ${e.odds.X} / ${e.odds["2"]}` : ""}</small></div>
         <div class="signs">${SIGNS.map((s) => `<span class="sign ${picks[i].includes(s) ? "on" : ""}" data-i="${i}" data-s="${s}" role="button" tabindex="0" aria-label="Match ${e.n} tecken ${s}">${s}</span>`).join("")}</div>
       </li>`).join("")}</ul>
     <div class="actions">
-      <a class="btn secondary" id="sendBtn" target="_blank" rel="noopener">✍️ Skicka ifyllda rader</a>
+      <a class="btn" id="sendBtn" target="_blank" rel="noopener">✅ Skicka kupongen</a>
       <span class="hint" id="rowInfo"></span>
     </div>
-    <p class="hint">Knapparna öppnar ett färdigifyllt ärende på GitHub (du behöver vara inloggad och tillagd i repot). Tryck <b>Submit</b> där – kupongen syns här inom ett par minuter.${existing ? " En kupong finns redan för omgången – skickar du en ny ersätts den." : ""}</p>`;
+    <p class="hint">Knapparna öppnar ett färdigifyllt ärende på GitHub (du behöver vara inloggad och tillagd i repot). Tryck <b>Submit</b> där (klistra gärna in screenshoten också) – kupongen syns här inom ett par minuter.${existing ? " En kupong finns redan för omgången – skickar du en ny ersätts den." : ""}</p>`;
 
   const update = () => {
     const who = $("who").value;
@@ -225,7 +229,6 @@ function renderSubmit() {
     $("rowInfo").textContent = filled ? `${rows} rader · ${kr(rows)}` : `${picks.filter(Boolean).length}/13 matcher ifyllda`;
     const title = encodeURIComponent(`Kupong ${draw.name.replace("Stryktipset ", "")} – ${who}`);
     const common = `${base}&title=${title}&spelare=${encodeURIComponent(who)}&omgang=${draw.drawNumber}`;
-    $("shotBtn").href = common;
     const send = $("sendBtn");
     send.href = `${common}&rader=${encodeURIComponent(picks.map((p, i) => `${i + 1}. ${p}`).join("\n"))}`;
     send.setAttribute("aria-disabled", String(!filled));
@@ -237,12 +240,33 @@ function renderSubmit() {
       set.has(s) ? set.delete(s) : set.add(s);
       picks[i] = SIGNS.filter((x) => set.has(x)).join("");
       b.classList.toggle("on", set.has(s));
+      b.closest(".match").classList.remove("bad");
       update();
     };
     b.addEventListener("click", toggle);
     b.addEventListener("keydown", (ev) => { if (ev.key === " " || ev.key === "Enter") { ev.preventDefault(); toggle(); } });
   });
   $("who").addEventListener("change", update);
+  $("shotFile").addEventListener("change", async (ev) => {
+    const files = [...ev.target.files];
+    if (!files.length) return;
+    const status = $("ocrStatus");
+    status.textContent = "Laddar OCR-motorn…";
+    try {
+      const res = await readCoupon(files, draw, (t) => (status.textContent = t));
+      res.picks.forEach((p, i) => { if (p) picks[i] = p; });
+      el.querySelectorAll(".picker .sign").forEach((b) => b.classList.toggle("on", picks[b.dataset.i].includes(b.dataset.s)));
+      el.querySelectorAll(".picker .match").forEach((m, i) => m.classList.toggle("bad", !res.picks[i] || res.unsure.includes(i + 1)));
+      status.textContent = res.found === 13
+        ? `Läste alla 13 matcher.${res.unsure.length ? ` Dubbelkolla match ${res.unsure.join(", ")} (rödmarkerade).` : " Kontrollera och skicka!"}`
+        : `Läste ${res.found}/13 matcher – fyll i de rödmarkerade själv${files.length === 1 ? " eller välj en bild till" : ""}.`;
+      update();
+    } catch (err) {
+      console.error(err);
+      status.textContent = `Kunde inte läsa bilden: ${err.message} Fyll i tecknen själv istället.`;
+    }
+    ev.target.value = "";
+  });
   update();
 }
 
