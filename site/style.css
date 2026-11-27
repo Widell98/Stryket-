@@ -248,3 +248,16 @@ body.locked .top, body.locked main { display: none; }
   .lineup .who { flex-direction: column; gap: 4px; padding: 8px 4px; border-radius: 14px; font-size: 12px; }
 }
 .send-bar { background: var(--surface); border-top: 1px solid var(--line); margin: 8px -18px -18px; padding: 12px 18px; border-radius: 0 0 var(--radius) var(--radius); box-shadow: 0 -10px 20px -14px rgba(0,0,0,.25); }
+
+/* Lång startsida + statistik som egen sida: menyn alltid i headern */
+.anchor { scroll-margin-top: 72px; }
+@media (max-width: 640px) {
+  .top { position: sticky; background: color-mix(in srgb, var(--bg) 92%, transparent); }
+  .top-inner { justify-content: space-between; height: 56px; }
+  .tabs { position: static; box-shadow: none; padding: 4px; left: auto; right: auto; bottom: auto; }
+  .tabs a { flex-direction: row; gap: 5px; padding: 7px 12px; font-size: 13px; flex: none; }
+  .tabs a i { font-size: 15px; }
+  main { padding-bottom: 32px !important; }
+  .send-bar { bottom: 0; }
+  .anchor { scroll-margin-top: 64px; }
+}

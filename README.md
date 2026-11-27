@@ -13,7 +13,7 @@ Sidan för vårt stryktipsgäng: vems tur det är, live-följning av veckans kup
 | Lägga in kupong | På sidan: tryck **📸 Läs in screenshot**. Bilden läses av direkt i webbläsaren (`site/ocr.js`) och tecknen fylls i. Kontrollera, tryck **✅ Skicka kupongen** → ett färdigifyllt GitHub-ärende öppnas → *Submit*. |
 | Hur bilden läses | Gratis och lokalt, ingen AI-tjänst: **Tesseract.js (OCR)** läser lagnamnen för att veta vilken rad som är vilken match, och **pixelanalys** hittar de ifyllda rutorna. Kolumnerna 1/X/2 är de x-positioner där ifyllda rutor återkommer rad efter rad. |
 | Spara | `.github/workflows/coupon.yml` kör `scripts/parse-coupon.mjs`, som sparar kupongen i `data/coupons/<omgång>.json`, svarar i ärendet och stänger det. (Valfritt: saknas rader men finns en bild och secret `ANTHROPIC_API_KEY`, läses bilden av med Claude som reserv.) |
-| Kassa | Räknas fram i `config.json` → `kassa`: 2 000 kr i nov 2026 och +2 000 kr den 1:a varje månad. Insatserna betalar var och en själv, så de påverkar inte kassan – men vinster läggs till (`addWinnings`). Engångsposter läggs i `adjustments`, t.ex. `{ "date": "2027-01-10", "amount": -500, "note": "Uttag" }`. |
+| Kassa | Räknas fram i `config.json` → `kassa`: 2 000 kr i nov 2026 och +2 000 kr den 25:e varje månad. Insatserna betalar var och en själv, så de påverkar inte kassan – men vinster läggs till (`addWinnings`). Engångsposter läggs i `adjustments`, t.ex. `{ "date": "2027-01-10", "amount": -500, "note": "Uttag" }`. |
 
 ## Kod till sidan
 

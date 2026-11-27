@@ -473,14 +473,22 @@ function renderHistory(evals) {
 }
 
 // ================= Navigering =================
-const TABS = ["hem", "kupongen", "lagg-in", "statistik"];
+// En lång startsida (#hem, med ankare #kupongen / #lagg-in) + en egen statistiksida (#statistik).
 function route() {
-  const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "hem";
+  const hash = location.hash.slice(1);
+  const tab = hash === "statistik" ? "statistik" : "hem";
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.dataset.view === tab));
   document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("active", a.dataset.tab === tab));
-  window.scrollTo({ top: 0 });
+  const target = tab === "hem" && hash && hash !== "hem" ? document.getElementById(hash) : null;
+  if (target) requestAnimationFrame(() => target.scrollIntoView({ behavior: "smooth", block: "start" }));
+  else window.scrollTo({ top: 0 });
 }
 window.addEventListener("hashchange", route);
+// Klick på samma ankare igen (t.ex. "Lägg in kupongen" två gånger) ska också scrolla
+document.addEventListener("click", (ev) => {
+  const a = ev.target.closest('a[href^="#"]');
+  if (a && a.getAttribute("href") === location.hash) route();
+});
 
 function render() {
   const evals = state.coupons.map((coupon) => {
