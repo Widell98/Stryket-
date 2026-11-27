@@ -74,7 +74,7 @@ function kassa(evals) {
   const adj = (k.adjustments ?? []).reduce((s, a) => s + Number(a.amount || 0), 0);
   const spent = evals.reduce((s, e) => s + (e.coupon.cost ?? 0), 0);
   const won = evals.reduce((s, e) => s + (e.r.allFinal ? e.r.payout : 0), 0);
-  const balance = deposits + adj + (k.deductBetsAndAddWinnings ? won - spent : 0);
+  const balance = deposits + adj + (k.addWinnings ? won : 0); // insatser betalas privat, vinster går in i kassan
   const next = new Date(now.getFullYear(), now.getMonth() + (now.getDate() >= k.depositDay ? 1 : 0), k.depositDay);
   return { deposits, adj, spent, won, balance, next };
 }
@@ -113,7 +113,7 @@ function renderKassa(k) {
     <dl class="kv">
       <dt>Insatt (${kr(config.kassa.monthlyDeposit)}/mån)</dt><dd>${kr(k.deposits)}</dd>
       ${k.adj ? `<dt>Justeringar</dt><dd>${kr(k.adj)}</dd>` : ""}
-      ${config.kassa.deductBetsAndAddWinnings ? `<dt>Spelat för</dt><dd>−${kr(k.spent)}</dd><dt>Vinster</dt><dd>+${kr(k.won)}</dd>` : ""}
+      ${config.kassa.addWinnings ? `<dt>Vinster</dt><dd>+${kr(k.won)}</dd>` : ""}
       <dt>Nästa insättning</dt><dd>${k.next.toLocaleDateString("sv-SE", { day: "numeric", month: "short" })}</dd>
     </dl>`;
 }

@@ -7,7 +7,7 @@
     "startAmount": 2000,
     "monthlyDeposit": 2000,
     "depositDay": 1,
-    "deductBetsAndAddWinnings": true,
+    "addWinnings": true,
     "adjustments": []
   }
 }
