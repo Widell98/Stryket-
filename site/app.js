@@ -93,7 +93,7 @@ function renderTurn(currentDraw) {
   $("turn").innerHTML = `
     <div class="eyebrow">Veckans spelare</div>
     <div class="name">${esc(config.players[idx])}</div>
-    <div class="meta">${esc(open?.name ?? "Stryktipset")} · stänger ${closeDate.toLocaleString("sv-SE", { weekday: "long", hour: "2-digit", minute: "2-digit" })}</div>
+    <div class="meta">${esc(open?.name ?? "Stryktipset")} · stänger ${closeDate.toLocaleString("sv-SE", { timeZone: "Europe/Stockholm",  weekday: "long", hour: "2-digit", minute: "2-digit" })}</div>
     <div class="countdown" id="countdown"></div>
     <div class="queue">${queue.map((p, i) => `<span>${i === 0 ? "Nästa" : `Om ${i + 1} v`}: <b>${esc(p)}</b></span>`).join("")}</div>`;
   const tick = () => {
@@ -117,7 +117,7 @@ function renderKassa(k) {
       <dt>Insatt (${kr(config.kassa.monthlyDeposit)}/mån)</dt><dd>${kr(k.deposits)}</dd>
       ${k.adj ? `<dt>Justeringar</dt><dd>${kr(k.adj)}</dd>` : ""}
       ${config.kassa.addWinnings ? `<dt>Vinster</dt><dd>+${kr(k.won)}</dd>` : ""}
-      <dt>Nästa insättning</dt><dd>${k.next.toLocaleDateString("sv-SE", { day: "numeric", month: "short" })}</dd>
+      <dt>Nästa insättning</dt><dd>${k.next.toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm",  day: "numeric", month: "short" })}</dd>
     </dl>`;
 }
 
@@ -133,7 +133,7 @@ function signsHtml(pick, outcome) {
 function scoreHtml(e) {
   if (!e) return `<div class="score"></div>`;
   if (e.status === "NotStarted" && !e.final) {
-    const t = e.start ? new Date(e.start).toLocaleString("sv-SE", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "";
+    const t = e.start ? new Date(e.start).toLocaleString("sv-SE", { timeZone: "Europe/Stockholm",  weekday: "short", hour: "2-digit", minute: "2-digit" }) : "";
     return `<div class="score"><small>${esc(t)}</small></div>`;
   }
   const s = e.score ? `${e.score.h}–${e.score.a}` : "–";
@@ -330,7 +330,7 @@ function renderStats(evals) {
     };
   });
   const leader = rows.filter((r) => r.n).sort((a, b) => b.avg - a.avg)[0]?.p;
-  const fmt = (v, d = 1) => (v == null ? "–" : v.toLocaleString("sv-SE", { maximumFractionDigits: d, minimumFractionDigits: d }));
+  const fmt = (v, d = 1) => (v == null ? "–" : v.toLocaleString("sv-SE", { timeZone: "Europe/Stockholm",  maximumFractionDigits: d, minimumFractionDigits: d }));
   $("stats").innerHTML = `
     <h2>Statistik <small>${done.length} avgjorda omgångar</small></h2>
     ${done.length ? "" : `<div class="empty" style="margin-bottom:12px">Statistiken fylls på när första kupongen är avgjord.</div>`}
@@ -375,7 +375,7 @@ function render() {
   renderStats(evals);
   renderHistory(evals);
   const age = Math.round((Date.now() - new Date(state.generatedAt)) / 6e4);
-  $("updated").textContent = `Uppdaterad ${age < 1 ? "nyss" : age < 90 ? `för ${age} min sedan` : new Date(state.generatedAt).toLocaleString("sv-SE")}`;
+  $("updated").textContent = `Uppdaterad ${age < 1 ? "nyss" : age < 90 ? `för ${age} min sedan` : new Date(state.generatedAt).toLocaleString("sv-SE", { timeZone: "Europe/Stockholm" })}`;
   return current;
 }
 
