@@ -2,48 +2,56 @@
 <html lang="sv">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Stryket</title>
   <meta name="robots" content="noindex, nofollow" />
   <meta name="description" content="Stryktipsgänget – vems tur det är, livekupong, kassa och statistik." />
+  <meta name="theme-color" content="#0f3d2e" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚽</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body class="locked">
   <div id="lock" class="lock">
-    <form class="card lock-card" id="lockForm" autocomplete="off">
-      <div class="brand" style="font-size:28px">Stryket<span class="dot">.</span></div>
-      <p class="muted">Skriv gängets kod för att komma in.</p>
+    <form class="lock-card" id="lockForm" autocomplete="off">
+      <div class="lock-ball">⚽</div>
+      <div class="logo">Stryket<span>.</span></div>
+      <p>Skriv gängets kod för att komma in.</p>
       <input type="password" id="lockCode" placeholder="Kod" autocapitalize="off" autocorrect="off" spellcheck="false" />
-      <button class="btn" type="submit">Lås upp</button>
-      <p class="hint" id="lockMsg"></p>
+      <button class="btn big" type="submit">Lås upp</button>
+      <p class="lock-msg" id="lockMsg"></p>
     </form>
   </div>
+
   <header class="top">
     <div class="wrap top-inner">
-      <div class="brand">Stryket<span class="dot">.</span></div>
-      <div class="updated" id="updated">Laddar…</div>
+      <a class="logo" href="#hem">Stryket<span>.</span></a>
+      <nav class="tabs" id="tabs" aria-label="Sidor">
+        <a href="#hem" data-tab="hem"><i>🏠</i><b>Hem</b></a>
+        <a href="#kupongen" data-tab="kupongen"><i>⚽</i><b>Kupongen</b><em class="live-dot" id="liveDot" hidden></em></a>
+        <a href="#lagg-in" data-tab="lagg-in"><i>➕</i><b>Lägg in</b></a>
+        <a href="#statistik" data-tab="statistik"><i>📊</i><b>Statistik</b></a>
+      </nav>
     </div>
   </header>
 
   <main class="wrap">
-    <section class="grid-hero">
-      <article class="card hero" id="turn"></article>
-      <article class="card kassa" id="kassa"></article>
+    <section class="view" data-view="hem">
+      <div id="hero"></div>
+      <div class="two">
+        <div id="snapshot"></div>
+        <div id="kassa"></div>
+      </div>
     </section>
 
-    <section class="card" id="live"></section>
+    <section class="view" data-view="kupongen"><div id="live"></div></section>
+    <section class="view" data-view="lagg-in"><div id="submit"></div></section>
+    <section class="view" data-view="statistik"><div id="stats"></div><div id="history"></div></section>
 
-    <section class="card" id="submit"></section>
-
-    <section class="card" id="stats"></section>
-
-    <section class="card" id="history"></section>
+    <p class="foot" id="updated">Laddar…</p>
   </main>
-
-  <footer class="wrap foot">
-    Data från Svenska Spels öppna API. Sidan uppdateras var 5:e minut under lördagar.
-  </footer>
 
   <script src="app.js" type="module"></script>
 </body>

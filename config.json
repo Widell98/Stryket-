@@ -11,6 +11,24 @@
     "Jakob",
     "Fredrik"
   ],
+  "avatars": {
+    "Erik": {
+      "emoji": "🦊",
+      "color": "#ff7a2f"
+    },
+    "Wilmer": {
+      "emoji": "🐻",
+      "color": "#2f7dff"
+    },
+    "Jakob": {
+      "emoji": "🦉",
+      "color": "#9b5cff"
+    },
+    "Fredrik": {
+      "emoji": "🐺",
+      "color": "#ff3d6e"
+    }
+  },
   "rotationAnchor": {
     "date": "2026-11-28",
     "player": "Erik"
@@ -24,8 +42,8 @@
     "adjustments": []
   },
   "submit": {
-  "salt": "U3bS3JbpACoEHwLYR5Bfqw==",
-  "iv": "2wrQ4uN+mMdVAGau",
-  "data": "2cCytOx0paJWVRYPPgD/OnPDyN8hTuWk2+Rs6BZt4rN2SjGiagC8f5P2s6SX8pgeFOcc7s5KqTIYmbNBpuBaXYmvd/i6RlQHKx+Ug70xyH301JJqJAESC4EHV2HG037MufhtK2S4SHLnWEkLLA=="
-}
+    "salt": "U3bS3JbpACoEHwLYR5Bfqw==",
+    "iv": "2wrQ4uN+mMdVAGau",
+    "data": "2cCytOx0paJWVRYPPgD/OnPDyN8hTuWk2+Rs6BZt4rN2SjGiagC8f5P2s6SX8pgeFOcc7s5KqTIYmbNBpuBaXYmvd/i6RlQHKx+Ug70xyH301JJqJAESC4EHV2HG037MufhtK2S4SHLnWEkLLA=="
+  }
 }

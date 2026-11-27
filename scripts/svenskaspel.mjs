@@ -56,7 +56,11 @@ export function normalizeDraw(draw, result) {
       outcome: status === "NotStarted" && !official?.outcome ? null : outcome,
       final,
       odds: odds ? { "1": num(odds.one), X: num(odds.x), "2": num(odds.two) } : null,
-      folket: dist.length ? { "1": pct("1"), X: pct("X"), "2": pct("2") } : null,
+      folket: dist.length ? { "1": pct("1"), X: pct("X"), "2": pct("2") }
+        : ev.svenskaFolket ? { "1": num(ev.svenskaFolket.one), X: num(ev.svenskaFolket.x), "2": num(ev.svenskaFolket.two) } : null,
+      // Tio tidningars tips (expertis) – publiceras inte alltid av Svenska Spel
+      tidningar: ev.tioTidningarsTips && typeof ev.tioTidningarsTips === "object"
+        ? { "1": num(ev.tioTidningarsTips.one), X: num(ev.tioTidningarsTips.x), "2": num(ev.tioTidningarsTips.two) } : null,
     };
   });
   const payouts = (result?.distribution ?? []).map((d) => ({
