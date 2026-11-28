@@ -31,10 +31,12 @@ function rotationIndex(dateIso) {
   return (((i0 + weeks) % n) + n) % n;
 }
 const playerFor = (dateIso) => config.players[rotationIndex(dateIso)];
+// Nästa spelstopp (lördag 15:59) – används när ingen omgång är öppen, t.ex. lördag kväll.
 function nextSaturday() {
   const d = new Date();
   d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7));
-  d.setHours(15, 59, 0, 0);
+  d.setUTCHours(14, 59, 0, 0); // 15:59 svensk vintertid
+  if (d <= new Date()) d.setDate(d.getDate() + 7);
   return d.toISOString();
 }
 
@@ -123,7 +125,11 @@ function kassa(evals) {
 // ---------- Vilken omgång gäller just nu? ----------
 function pickCurrentDraw() {
   const open = state.openDrawNumber;
-  const prev = state.draws[open - 1];
+  // Senast stängda omgång. Mellan spelstopp och att nästa omgång öppnar (lördag–söndag) finns ingen öppen omgång.
+  const closed = Object.values(state.draws)
+    .filter((d) => new Date(d.regCloseTime) <= Date.now())
+    .sort((a, b) => b.drawNumber - a.drawNumber);
+  const prev = state.draws[open - 1] ?? closed[0];
   if (prev && !prev.finished && Date.now() - new Date(prev.regCloseTime) < 36 * 36e5) return prev;
   if (prev && Date.now() - new Date(prev.regCloseTime) < 20 * 36e5) return prev; // resultatet på lördagskvällen
   return state.draws[open] ?? prev ?? null;
@@ -515,6 +521,11 @@ async function load() {
     fetch(`config.json${bust}`).then((r) => r.json()),
     fetch(`data/state.json${bust}`).then((r) => r.json()),
   ]);
+  // Livedata från grenen "live" (uppdateras varje minut under matcherna) – använd den om den är nyare
+  try {
+    const live = await fetch(`https://raw.githubusercontent.com/${repoSlug()}/live/state.json${bust}`).then((r) => (r.ok ? r.json() : null));
+    if (live?.generatedAt && new Date(live.generatedAt) > new Date(state.generatedAt)) state = live;
+  } catch { /* ingen livedata – använd sidans egen */ }
   const current = render();
   setTimeout(() => load().catch(console.error), isLive(current) ? 60e3 : 5 * 60e3);
 }

@@ -1,0 +1,44 @@
+name: Live-resultat
+
+# Ett långt jobb som uppdaterar livedata varje minut medan matcherna pågår.
+# Flera startvägar eftersom GitHubs schemaläggning kan vara sen eller hoppa över körningar.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "data/coupons/**"
+      - "scripts/**"
+      - ".github/workflows/live.yml"
+  schedule:
+    # Lördagar (UTC). Avslutas direkt om inga matcher är nära i tid.
+    - cron: "41 13 * * 6"
+    - cron: "11 14 * * 6"
+    - cron: "41 14 * * 6"
+    - cron: "21 15 * * 6"
+    - cron: "51 15 * * 6"
+    - cron: "31 16 * * 6"
+    - cron: "11 17 * * 6"
+    - cron: "51 17 * * 6"
+    - cron: "31 18 * * 6"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: live
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Uppdatera livedata varje minut
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/live-loop.mjs
