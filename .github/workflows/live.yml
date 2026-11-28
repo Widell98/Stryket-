@@ -1,6 +1,6 @@
 name: Live-resultat
 
-# Ett långt jobb som uppdaterar livedata varje minut medan matcherna pågår.
+# Ett långt jobb som bygger om sidan varannan minut medan matcherna pågår.
 # Flera startvägar eftersom GitHubs schemaläggning kan vara sen eller hoppa över körningar.
 on:
   workflow_dispatch:
@@ -23,11 +23,12 @@ on:
     - cron: "31 18 * * 6"
 
 permissions:
-  contents: write
+  contents: read
+  actions: write
 
 concurrency:
   group: live
-  cancel-in-progress: false
+  cancel-in-progress: true # en ny start ersätter den gamla (loopen börjar bara om)
 
 jobs:
   live:
@@ -38,7 +39,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Uppdatera livedata varje minut
+      - name: Publicera om sidan varannan minut
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LIVE_PUBLISH: "1"
         run: node scripts/live-loop.mjs

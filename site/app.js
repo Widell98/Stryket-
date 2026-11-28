@@ -521,11 +521,6 @@ async function load() {
     fetch(`config.json${bust}`).then((r) => r.json()),
     fetch(`data/state.json${bust}`).then((r) => r.json()),
   ]);
-  // Livedata från grenen "live" (uppdateras varje minut under matcherna) – använd den om den är nyare
-  try {
-    const live = await fetch(`https://raw.githubusercontent.com/${repoSlug()}/live/state.json${bust}`).then((r) => (r.ok ? r.json() : null));
-    if (live?.generatedAt && new Date(live.generatedAt) > new Date(state.generatedAt)) state = live;
-  } catch { /* ingen livedata – använd sidans egen */ }
   const current = render();
   setTimeout(() => load().catch(console.error), isLive(current) ? 60e3 : 5 * 60e3);
 }

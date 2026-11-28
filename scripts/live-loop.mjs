@@ -1,14 +1,13 @@
 // Live-läge: körs som ett långt GitHub Actions-jobb under matcheftermiddagen.
-// Varje minut: hämta senaste kuponger + resultat, bygg state.json och lägg den på grenen "live".
-// Sidan läser den filen direkt (raw.githubusercontent.com) – oberoende av GitHubs schemaläggning.
+// Varannan minut: kolla resultaten och bygg om + publicera sidan (pages.yml),
+// oberoende av GitHubs schemaläggning. Avslutas när alla matcher är klara.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
 const stateFile = path.join(root, "site/data/state.json");
-const INTERVAL = 60e3;
+const INTERVAL = 120e3;
 const MAX_MINUTES = Number(process.env.LIVE_MAX_MINUTES ?? 340);
 const started = Date.now();
 const sh = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: "pipe", encoding: "utf8", ...opts });
@@ -21,18 +20,10 @@ function relevantDraw(state) {
   );
 }
 
+// Publicera om sidan (GitHub Pages) – den läses med cache-buster och är därför alltid färsk.
 function publish() {
-  const repo = process.env.GITHUB_REPOSITORY, token = process.env.GITHUB_TOKEN;
-  if (!repo || !token) { console.log("(lokalt läge – publicerar inte)"); return; }
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "live-"));
-  fs.copyFileSync(stateFile, path.join(tmp, "state.json"));
-  const git = (...a) => sh("git", a, { cwd: tmp });
-  git("init", "-q");
-  git("checkout", "-q", "-b", "live");
-  git("-c", "user.name=stryket-bot", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com", "add", "state.json");
-  git("-c", "user.name=stryket-bot", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit", "-q", "-m", "Livedata");
-  git("push", "-q", "-f", `https://x-access-token:${token}@github.com/${repo}.git`, "live");
-  fs.rmSync(tmp, { recursive: true, force: true });
+  if (process.env.LIVE_PUBLISH !== "1") { console.log("(lokalt läge – publicerar inte)"); return; }
+  sh("gh", ["workflow", "run", "pages.yml", "--ref", "main"], { cwd: root });
 }
 
 for (let round = 1; ; round++) {
