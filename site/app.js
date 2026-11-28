@@ -410,7 +410,8 @@ function renderSubmit() {
         body: JSON.stringify({ title: `Kupong ${draw.name.replace("Stryktipset ", "")} – ${who}`, body, labels: ["kupong"] }),
       });
       if (res.status === 401) throw new Error("Nyckeln har gått ut – säg till admin att göra en ny på setup-sidan.");
-      if (!res.ok) throw new Error(`GitHub svarade ${res.status}.`);
+      if (res.status === 403) throw new Error("Nyckeln får inte skapa ärenden – admin behöver ge den rättigheten Issues: Read and write på GitHub.");
+      if (!res.ok) throw new Error(`GitHub svarade ${res.status}: ${(await res.json().catch(() => ({}))).message ?? "okänt fel"}`);
       saveCode(code);
       status.innerHTML = `🎉 Skickad! Kupongen dyker upp under <a href="#kupongen">Kupongen</a> om ett par minuter.`;
     } catch (err) {
