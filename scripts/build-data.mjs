@@ -2,7 +2,7 @@
 // Körs av GitHub Actions (vid push, på schema under lördagar och manuellt).
 import fs from "node:fs/promises";
 import path from "node:path";
-import { fetchOpenDraws, loadDraw, normalizeDraw } from "./svenskaspel.mjs";
+import { fetchDraw, fetchOpenDraws, loadDraw, normalizeDraw } from "./svenskaspel.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const couponDir = path.join(root, "data/coupons");
@@ -25,9 +25,23 @@ try {
   console.warn("Kunde inte hämta öppen omgång:", err.message);
 }
 
-// Senast stängda omgång (för live-läget på lördagskvällen innan kupong ens lagts in).
+// Senaste stängda omgångarna – för live-läget efter spelstopp och för att kunna lägga in
+// kuponger i efterhand. Mellan spelstopp och nästa öppning finns ingen öppen omgång,
+// så då letar vi uppåt från senast kända omgång.
 const wanted = new Set(coupons.map((c) => c.drawNumber));
-if (openDraw) wanted.add(openDraw.drawNumber - 1);
+let latest = openDraw ? openDraw.drawNumber - 1 : Math.max(0, ...wanted);
+if (!openDraw && latest) {
+  try {
+    for (let n = latest + 1; n < latest + 10; n++) {
+      if (!(await fetchDraw(n))) break;
+      latest = n;
+    }
+  } catch (err) {
+    console.warn("Kunde inte leta efter senaste omgång:", err.message);
+  }
+}
+const RECENT = 4; // så många stängda omgångar bakåt går att lägga in kupong för
+for (let n = latest; n > latest - RECENT && n > 0; n--) wanted.add(n);
 
 for (const n of wanted) {
   if (draws[n]) continue;

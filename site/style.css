@@ -180,6 +180,12 @@ main { padding-top: 8px; padding-bottom: 32px; }
 .who-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .who-pick button { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; border-radius: 16px; border: 2px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
 .who-pick button.on { border-color: var(--text); background: var(--surface-2); }
+.draw-pick { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 6px; }
+.draw-pick button { flex: 0 0 auto; display: grid; gap: 2px; text-align: left; padding: 8px 12px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.draw-pick button b { font-size: 14px; }
+.draw-pick button small { font-size: 12px; color: var(--muted); }
+.draw-pick button.missing small { color: var(--lose); }
+.draw-pick button.on { border-color: var(--text); background: var(--surface-2); }
 .drop { display: grid; place-items: center; gap: 4px; text-align: center; padding: 22px; border-radius: 18px; border: 2px dashed color-mix(in srgb, var(--win) 60%, var(--line)); background: color-mix(in srgb, var(--win) 6%, var(--surface)); cursor: pointer; }
 .drop b { font-family: var(--head); font-size: 18px; }
 .drop .ico { font-size: 34px; }

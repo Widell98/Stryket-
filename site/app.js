@@ -292,10 +292,21 @@ function repoSlug() {
   return m && seg ? `${m[1]}/${seg}` : config.repo;
 }
 
-function renderSubmit() {
-  const draw = state.draws[state.openDrawNumber];
+// Omgångar man kan lägga in kupong för: den öppna + de senaste stängda (i efterhand).
+function submittableDraws() {
+  return Object.values(state.draws)
+    .filter((d) => d.drawNumber === state.openDrawNumber || new Date(d.regCloseTime) <= Date.now())
+    .sort((a, b) => b.drawNumber - a.drawNumber)
+    .slice(0, 5);
+}
+
+function renderSubmit(chosen) {
+  const choices = submittableDraws();
   const el = $("submit");
-  if (!draw) { el.innerHTML = `<div class="card"><h2>Lägg in kupong</h2><div class="empty">Ingen öppen omgång just nu.</div></div>`; return; }
+  if (!choices.length) { el.innerHTML = `<div class="card"><h2>Lägg in kupong</h2><div class="empty">Hittade ingen omgång just nu.</div></div>`; return; }
+  // Förval: den öppna omgången, annars den senaste stängda (lägg in i efterhand).
+  const draw = state.draws[chosen] ?? state.draws[state.openDrawNumber] ?? choices[0];
+  const shortName = (d) => d.name.replace("Stryktipset ", "").replace(/^v\. \d{4}-/, "v. ");
   const existing = state.coupons.find((c) => c.drawNumber === draw.drawNumber);
   const picks = existing ? [...existing.picks] : Array(13).fill("");
   let who = existing?.player ?? playerFor(draw.regCloseTime);
@@ -303,12 +314,18 @@ function renderSubmit() {
 
   el.innerHTML = `<div class="card">
     <h2>Lägg in kupong</h2>
-    <p class="sub">${esc(draw.name)}${existing ? " · en kupong finns redan – skickar du en ny ersätts den" : ""}</p>
+    <div class="step first"><span>1</span>Vilken omgång?</div>
+    <div class="draw-pick">${choices.map((d) => {
+      const has = state.coupons.find((c) => c.drawNumber === d.drawNumber);
+      const sub = d.drawNumber === state.openDrawNumber ? "Öppen" : has ? `✓ ${esc(has.player)}` : `${esc(playerFor(d.regCloseTime))} · saknas`;
+      return `<button type="button" data-draw="${d.drawNumber}" class="${d === draw ? "on" : ""} ${has ? "" : "missing"}"><b>${esc(shortName(d))}</b><small>${sub}</small></button>`;
+    }).join("")}</div>
+    <p class="sub">${esc(draw.name)}${draw.drawNumber !== state.openDrawNumber ? " · spelstopp har varit, läggs in i efterhand" : ""}${existing ? ` · ${esc(genitive(existing.player))} kupong finns redan – skickar du en ny ersätts den` : ""}</p>
 
-    <div class="step first"><span>1</span>Vem har spelat?</div>
+    <div class="step"><span>2</span>Vem har spelat?</div>
     <div class="who-pick">${config.players.map((p) => `<button type="button" data-who="${esc(p)}" class="${p === who ? "on" : ""}">${av(p)}${esc(p)}</button>`).join("")}</div>
 
-    <div class="step"><span>2</span>Ladda upp screenshot</div>
+    <div class="step"><span>3</span>Ladda upp screenshot</div>
     <label class="drop" for="shotFile">
       <span class="ico">📸</span>
       <b>Välj screenshot av kupongen</b>
@@ -317,7 +334,7 @@ function renderSubmit() {
     <input type="file" id="shotFile" accept="image/*" multiple hidden />
     <p class="ocr-status" id="ocrStatus"></p>
 
-    <div class="step"><span>3</span>Kolla tecknen och skicka</div>
+    <div class="step"><span>4</span>Kolla tecknen och skicka</div>
     ${legendHtml()}
     <ul class="matches picker">${draw.events.map((e, i) => {
       const o = oddsPct(e), f = e.folket, v = valueSigns(e);
@@ -349,6 +366,9 @@ function renderSubmit() {
   };
   const paint = () => el.querySelectorAll(".pick").forEach((b) => b.classList.toggle("on", picks[b.dataset.i].includes(b.dataset.s)));
 
+  el.querySelectorAll(".draw-pick button").forEach((b) => b.addEventListener("click", () => {
+    if (Number(b.dataset.draw) !== draw.drawNumber) renderSubmit(Number(b.dataset.draw));
+  }));
   el.querySelectorAll(".who-pick button").forEach((b) => b.addEventListener("click", () => {
     who = b.dataset.who;
     el.querySelectorAll(".who-pick button").forEach((x) => x.classList.toggle("on", x === b));
@@ -419,7 +439,9 @@ function renderSubmit() {
       if (res.status === 403) throw new Error("Nyckeln får inte skapa ärenden – admin behöver ge den rättigheten Issues: Read and write på GitHub.");
       if (!res.ok) throw new Error(`GitHub svarade ${res.status}: ${(await res.json().catch(() => ({}))).message ?? "okänt fel"}`);
       saveCode(code);
-      status.innerHTML = `🎉 Skickad! Kupongen dyker upp under <a href="#kupongen">Kupongen</a> om ett par minuter.`;
+      status.innerHTML = draw.drawNumber === pickCurrentDraw()?.drawNumber
+        ? `🎉 Skickad! Kupongen dyker upp under <a href="#kupongen">Kupongen</a> om ett par minuter.`
+        : `🎉 Skickad! Kupongen dyker upp under <a href="#statistik">Statistik</a> om ett par minuter.`;
     } catch (err) {
       status.textContent = `❌ ${err.message}`;
     } finally {
