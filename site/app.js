@@ -100,6 +100,7 @@ function evaluate(coupon, draw) {
     const amount = (k) => draw.payouts?.find((p) => p.correct === k)?.amount ?? 0;
     if (coupon.reduced) payout = correct >= 10 ? amount(correct) : 0; // reducerat: uppskattning
     else for (let k = 10; k <= 13; k++) payout += (dp[k] ?? 0) * amount(k);
+    if (coupon.share) payout = Math.round(payout * coupon.share); // andelsspel: bara vår andel av vinsten
     if (typeof coupon.payoutOverride === "number") payout = coupon.payoutOverride;
   }
   return { per, correct, decided, live, possible, allFinal, rowsByCorrect, payout };
@@ -261,7 +262,7 @@ function renderLive(draw) {
     const r = evaluate(coupon, draw);
     const live = isLive(draw);
     head = `<h2>${av(coupon.player, "sm")} ${esc(genitive(coupon.player))} kupong ${live ? '<span class="badge live">Live</span>' : r.allFinal ? '<span class="badge">Slut</span>' : ""}</h2>
-      <p class="sub">${esc(draw.name)} · ${coupon.rows} rader · ${kr(coupon.cost)}</p>
+      <p class="sub">${esc(draw.name)} · ${coupon.rows} rader · ${kr(coupon.cost)}${coupon.share ? " · andel" : ""}</p>
       ${r.allFinal && r.payout ? `<div class="banner">🎉 ${r.correct} rätt – vinst ${kr(r.payout)}${coupon.reduced ? " (ungefär)" : ""}!</div>` : ""}
       <div class="stats-row">
         <div class="stat ${r.correct >= 10 ? "good" : ""}"><b>${r.correct}</b><small>rätt${r.allFinal ? "" : " nu"}</small></div>
@@ -501,7 +502,7 @@ function renderHistory(evals) {
     <p class="sub">Alla inlagda kuponger</p>
     ${list.length ? `<ul class="hist">${list.map(({ coupon: c, r, draw }) => `
       <li>${av(c.player, "sm")}
-        <div><b>${esc((draw?.name ?? c.drawName ?? "").replace("Stryktipset ", ""))}</b><div class="hint">${esc(c.player)} · ${c.rows} rader · ${kr(c.cost)}</div></div>
+        <div><b>${esc((draw?.name ?? c.drawName ?? "").replace("Stryktipset ", ""))}</b><div class="hint">${esc(c.player)} · ${c.rows} rader · ${kr(c.cost)}${c.share ? " (andel)" : ""}</div></div>
         <div class="r">${r.correct}<small class="${r.payout > 0 ? "pos" : ""}">${r.allFinal ? (r.payout ? `+${kr(r.payout)}` : "rätt") : "live"}</small></div>
       </li>`).join("")}</ul>` : `<div class="empty"><span class="ico">📜</span>Inga kuponger inlagda än.</div>`}
   </div>`;
