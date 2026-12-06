@@ -1,0 +1,30 @@
+{
+  "drawNumber": 4982,
+  "drawName": "Stryktipset v. 2026-49",
+  "player": "Wilmer",
+  "picks": [
+    "12",
+    "12",
+    "1X2",
+    "12",
+    "12",
+    "1X2",
+    "1X2",
+    "12",
+    "12",
+    "1X2",
+    "1",
+    "12",
+    "12"
+  ],
+  "rows": 20736,
+  "fullSystemRows": 20736,
+  "reduced": false,
+  "cost": 20736,
+  "source": "manuell",
+  "screenshot": null,
+  "notes": null,
+  "issue": 2,
+  "submittedBy": "Widell98",
+  "createdAt": "2026-12-06T12:15:46.890Z"
+}
