@@ -355,7 +355,9 @@ function renderSubmit(chosen) {
     <p class="hint" id="sendStatus"></p>
   </div>`;
 
+  let sending = false, sent = false;
   const update = () => {
+    if (sent) return;
     const filled = picks.every((p) => p);
     const rows = picks.reduce((a, p) => a * Math.max(1, p.length), 1);
     $("rowInfo").textContent = filled ? `${rows} rader · ${kr(rows)}` : `${picks.filter(Boolean).length}/13 klara`;
@@ -414,6 +416,8 @@ function renderSubmit(chosen) {
   $("sendBtn").addEventListener("click", async (ev) => {
     if (!config.submit) return; // ingen nyckel uppsatt: länken till GitHub används
     ev.preventDefault();
+    if (sending || sent || $("sendBtn").getAttribute("aria-disabled") === "true") return;
+    sending = true;
     const status = $("sendStatus"), btn = $("sendBtn");
     const code = savedCode() || prompt("Gängets kod:");
     if (!code) return;
@@ -439,13 +443,16 @@ function renderSubmit(chosen) {
       if (res.status === 403) throw new Error("Nyckeln får inte skapa ärenden – admin behöver ge den rättigheten Issues: Read and write på GitHub.");
       if (!res.ok) throw new Error(`GitHub svarade ${res.status}: ${(await res.json().catch(() => ({}))).message ?? "okänt fel"}`);
       saveCode(code);
+      sent = true; // skicka inte samma kupong två gånger
       status.innerHTML = draw.drawNumber === pickCurrentDraw()?.drawNumber
         ? `🎉 Skickad! Kupongen dyker upp under <a href="#kupongen">Kupongen</a> om ett par minuter.`
         : `🎉 Skickad! Kupongen dyker upp under <a href="#statistik">Statistik</a> om ett par minuter.`;
     } catch (err) {
       status.textContent = `❌ ${err.message}`;
     } finally {
+      sending = false;
       update();
+      if (sent) { btn.setAttribute("aria-disabled", "true"); btn.textContent = "✅ Skickad"; }
     }
   });
   update();

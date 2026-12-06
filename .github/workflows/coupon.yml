@@ -45,8 +45,13 @@ jobs:
           git add data/coupons
           if git diff --cached --quiet; then echo "Inget nytt"; exit 0; fi
           git commit -m "Kupong från #${{ github.event.issue.number }}"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          # Två kuponger samtidigt (t.ex. dubbeltryck) rör samma fil: den senaste vinner.
+          for i in 1 2 3; do
+            git pull --rebase -X theirs origin main && git push origin HEAD:main && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 5))
+          done
+          exit 1
       - name: Publicera om sidan
         if: success()
         env:
