@@ -1,4 +1,5 @@
 import { readCoupon } from "./ocr.js";
+import { couponForecast, needList } from "./prognos.js";
 import { decryptToken, checkAccess, savedCode, saveCode } from "./groupkey.js";
 
 // Stryket – klientlogik. Läser config.json + data/state.json (byggs av GitHub Actions).
@@ -207,7 +208,8 @@ function renderSnapshot(draw) {
     <p class="sub">${esc(draw.name)} · ${num(coupon.rows)} rader</p>
     <div class="big-num">${r.correct}<small> rätt${r.allFinal ? "" : " just nu"}</small></div>
     <div class="dots">${r.per.map(({ hit, event: e }) => `<i class="${hit === true ? "ok" : hit === false ? "bad" : ""} ${e && !e.final && e.status !== "NotStarted" ? "live" : ""}"></i>`).join("")}</div>
-    <div class="hint">${r.allFinal ? (r.payout ? `🎉 Vinst ${kr(r.payout)}!` : "Ingen vinst den här gången.") : `Max möjligt: ${r.possible} rätt · ${r.decided}/13 avgjorda`}</div>
+    <div class="hint">${r.allFinal && draw.payouts?.length ? (r.payout ? `🎉 Vinst ${kr(r.payout)}!` : "Ingen vinst den här gången.") : `Max möjligt: ${r.possible} rätt · ${r.decided}/13 avgjorda`}</div>
+    ${(() => { const fc = showForecast(draw) && couponForecast(coupon, draw); return fc ? `<div class="hint">🔮 Slutar det så: ${fc.correct} rätt${fc.payout ? `, ca <b class="pos">${kr(fc.payout)}</b>` : ", ingen vinst"}</div>` : ""; })()}
     <a class="card-link" href="#kupongen">Följ kupongen →</a>
   </div>`;
 }
@@ -252,6 +254,56 @@ const gemHtml = (e, pick) => {
   return v.length ? `<span class="gem">💎 ${v.join("/")}</span>` : "";
 };
 
+// ---------- Gissad utdelning & behöver gå in ----------
+// Visas från spelstopp (eller första avspark) tills den officiella utdelningen finns.
+function showForecast(draw) {
+  if (draw.payouts?.length && draw.events.every((e) => e.final)) return false;
+  return new Date(draw.regCloseTime) <= Date.now() || draw.events.some((e) => e.status !== "NotStarted");
+}
+
+function forecastHtml(coupon, draw) {
+  const fc = couponForecast(coupon, draw);
+  if (!fc) return "";
+  const allDone = draw.events.every((e) => e.final);
+  const total = (k) => (fc.byK[k] ?? 0) * fc.levels[k].amount * (coupon.share ?? 1);
+  return `<div class="forecast">
+    <div class="fc-head">🔮 ${allDone ? "Gissad utdelning (officiell kommer snart)" : "Slutar det som det står nu"}</div>
+    <div class="fc-main">${fc.payout
+      ? `<b>${fc.correct} rätt</b> → ca <b class="pos">${kr(fc.payout)}</b>`
+      : `<b>${fc.correct} rätt</b> → ingen vinst${fc.correct >= 10 ? " (för låg utdelning)" : ""}`}</div>
+    <table class="fc-levels">
+      <tr><th></th><th>per rad</th><th>våra rader</th><th>summa</th></tr>
+      ${[13, 12, 11, 10].map((k) => `<tr class="${(fc.byK[k] ?? 0) ? "mine" : ""}">
+        <td>${k} rätt</td>
+        <td>${fc.levels[k].amount ? `~${kr(fc.levels[k].amount)}` : "0 kr"}</td>
+        <td>${coupon.reduced ? "–" : num(fc.byK[k] ?? 0)}</td>
+        <td>${!coupon.reduced && total(k) ? kr(total(k)) : "–"}</td>
+      </tr>`).join("")}
+    </table>
+    <p class="hint">${fc.assumed ? `${fc.assumed} ${fc.assumed === 1 ? "match har" : "matcher har"} inte startat och räknas som oddsens favorit. ` : ""}Gissat från omsättningen och hur folket har spelat – brukar hamna inom ±30 % för 10–12 rätt${coupon.share ? ", vår andel" : ""}.${coupon.reduced ? " Reducerat system: räknat på bästa raden." : ""}</p>
+  </div>`;
+}
+
+function needHtml(coupon, draw) {
+  const n = needList(coupon, draw);
+  if (!n.left) return "";
+  const score = (e) => `${e.score.h}–${e.score.a}`;
+  const item = (cls, { e, pick }, text) => `<li class="${cls}"><span class="n">${e.n}</span>
+    <div><b>${esc(e.home)} – ${esc(e.away)}</b> <span class="sc">${score(e)}</span><small>Du har ${esc(pick)} · ${text}</small></div></li>`;
+  const targets = n.targets.length
+    ? n.targets.map((t) => `<span class="chip ${t.ok ? "ok" : ""}"><b>${t.k} rätt</b>${t.ok ? " går in nu" : ` ${t.need} av ${n.left} kvar`}</span>`).join("")
+    : `<span class="chip dead">Inga vinstchanser kvar 😢</span>`;
+  return `<div class="need">
+    <div class="fc-head">🎯 Behöver gå in</div>
+    <p class="hint">${n.finalHits} rätt och ${n.finalMiss} fel klara · ${n.left} matcher kvar. Så många av dem måste gå in:</p>
+    <div class="chips">${targets}</div>
+    ${n.turn.length ? `<h3>🔄 Måste vända</h3><ul class="need-list">${n.turn.map((x) => item("turn", x, `${esc(x.need.team)} behöver ${x.need.n} mål`)).join("")}</ul>` : ""}
+    ${n.hold.length ? `<h3>😬 På gränsen</h3><ul class="need-list">${n.hold.map((x) => item("hold", x, "går in nu – ett mål kan förstöra")).join("")}</ul>` : ""}
+    ${n.safe.length ? `<p class="hint">✅ Går in med marginal: ${n.safe.map((x) => `${x.e.n}. ${esc(x.e.home)}`).join(", ")}</p>` : ""}
+    ${n.upcoming.length ? `<p class="hint">⏳ Inte startade: ${n.upcoming.map((x) => `${x.e.n}. ${esc(x.e.home)} (${esc(x.pick)})`).join(", ")}</p>` : ""}
+  </div>`;
+}
+
 function renderLive(draw) {
   const el = $("live");
   if (!draw) { el.innerHTML = `<div class="card"><h2>Kupongen</h2><div class="empty">Kunde inte hämta omgången från Svenska Spel.</div></div>`; return; }
@@ -285,6 +337,7 @@ function renderLive(draw) {
         <div class="stat"><b>${r.decided}/13</b><small>avgjorda</small></div>
         <div class="stat ${r.payout ? "good" : ""}"><b>${r.allFinal ? kr(r.payout).replace(" kr", "") : "–"}</b><small>vinst kr</small></div>
       </div>
+      ${showForecast(draw) ? forecastHtml(coupon, draw) + needHtml(coupon, draw) : ""}
       ${r.rowsByCorrect ? `<p class="hint">Rader med 13/12/11/10 rätt: ${[13, 12, 11, 10].map((k) => r.rowsByCorrect[k] ?? 0).join(" / ")}${draw.payouts?.length ? ` · Utdelning: ${draw.payouts.map((p) => `${p.correct} rätt ${kr(p.amount)}`).join(", ")}` : ""}</p>` : ""}`;
     rows = r.per.map(({ pick, event: e, hit }, i) => `
       <li class="match ${hit === true ? "ok" : hit === false ? "bad" : ""}">

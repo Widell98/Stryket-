@@ -268,3 +268,28 @@ body.locked .top, body.locked main { display: none; }
   .send-bar { bottom: 0; }
   .anchor { scroll-margin-top: 64px; }
 }
+
+/* ---------- Gissad utdelning & behöver gå in ---------- */
+.forecast, .need { background: var(--surface-2); border-radius: 16px; padding: 12px 14px; margin: 4px 0 12px; }
+.fc-head { font-weight: 800; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 4px; }
+.fc-main { font-family: var(--head); font-size: 22px; margin-bottom: 8px; }
+.fc-levels { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.fc-levels th { text-align: right; font-weight: 600; color: var(--muted); font-size: 11px; padding: 2px 4px; }
+.fc-levels td { text-align: right; padding: 4px; border-top: 1px solid var(--line); }
+.fc-levels td:first-child { text-align: left; font-weight: 700; }
+.fc-levels tr.mine td { color: var(--win); font-weight: 700; }
+.forecast .hint { margin: 8px 0 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+.chip { font-size: 13px; padding: 5px 10px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--line); }
+.chip.ok { background: var(--win-soft); border-color: var(--win); color: var(--win); }
+.chip.dead { color: var(--lose); }
+.need h3 { font-size: 14px; margin: 12px 0 6px; }
+.need .hint { margin: 6px 0 0; }
+.need-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.need-list li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: center; background: var(--surface); border-radius: 12px; padding: 8px 10px; border-left: 4px solid var(--line); }
+.need-list li.turn { border-left-color: var(--lose); }
+.need-list li.hold { border-left-color: var(--live); }
+.need-list .n { font-weight: 800; color: var(--muted); text-align: center; }
+.need-list b { font-size: 14px; }
+.need-list .sc { font-weight: 800; font-variant-numeric: tabular-nums; }
+.need-list small { display: block; color: var(--muted); font-size: 12px; }
