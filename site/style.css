@@ -69,6 +69,7 @@ h2, h3, .logo { font-family: var(--head); letter-spacing: -.02em; }
 main { padding-top: 8px; padding-bottom: 32px; }
 .view { display: none; gap: 16px; }
 .view.active { display: grid; animation: rise .25s ease-out; }
+#stats { display: grid; gap: 16px; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 @keyframes pulse { 50% { opacity: .3; } }
 
