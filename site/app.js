@@ -1,9 +1,11 @@
 import { readCoupon } from "./ocr.js";
+import { couponForecast, needList } from "./prognos.js";
 import { decryptToken, checkAccess, savedCode, saveCode } from "./groupkey.js";
 
 // Stryket – klientlogik. Läser config.json + data/state.json (byggs av GitHub Actions).
 const $ = (id) => document.getElementById(id);
 const kr = (n) => `${Math.round(n).toLocaleString("sv-SE")} kr`;
+const num = (n) => Number(n).toLocaleString("sv-SE");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const SIGNS = ["1", "X", "2"];
 const TZ = "Europe/Stockholm";
@@ -48,6 +50,20 @@ function oddsPct(e) {
   const sum = inv.reduce((a, b) => a + b, 0);
   if (!sum) return null;
   return Object.fromEntries(SIGNS.map((s, i) => [s, Math.round((inv[i] / sum) * 100)]));
+}
+// Förväntat antal rätt för kupongens bästa rad enligt oddsen (summan av chansen att varje match går in).
+// Jämför man faktiskt antal rätt med detta tar man hänsyn till hur mycket kupongen garderade.
+function expectedCorrect(coupon, draw) {
+  let sum = 0;
+  for (const [i, pick] of coupon.picks.entries()) {
+    const e = draw?.events?.[i];
+    if (!e?.odds) return null;
+    const inv = SIGNS.map((s) => (e.odds[s] ? 1 / e.odds[s] : 0));
+    const tot = inv.reduce((a, b) => a + b, 0);
+    if (!tot) return null;
+    sum += SIGNS.reduce((a, s, k) => a + (pick.includes(s) ? inv[k] / tot : 0), 0);
+  }
+  return sum;
 }
 // Spelvärde: oddsen ger tecknet klart högre chans än vad folket har spelat det.
 function valueSigns(e) {
@@ -142,7 +158,7 @@ function renderHero(current) {
   const close = open?.regCloseTime ?? nextSaturday();
   const idx = rotationIndex(close);
   const name = config.players[idx];
-  const hasCoupon = state.coupons.some((c) => c.drawNumber === open?.drawNumber);
+  const hasCoupon = state.coupons.some((c) => c.drawNumber === (open ?? current)?.drawNumber);
   const order = config.players.map((_, i) => config.players[(idx + i) % config.players.length]);
   const closeDate = new Date(close);
   $("hero").innerHTML = `
@@ -152,7 +168,7 @@ function renderHero(current) {
         <div>
           <div class="kicker">Veckans spelare</div>
           <h1>${esc(genitive(name))} tur!</h1>
-          <div class="meta">${esc(open?.name?.replace("Stryktipset ", "Stryktipset ") ?? "Stryktipset")} · spelstopp ${closeDate.toLocaleString("sv-SE", { timeZone: TZ, weekday: "long", hour: "2-digit", minute: "2-digit" })}</div>
+          <div class="meta">${esc(open?.name ?? "Nästa omgång")} · spelstopp ${closeDate.toLocaleString("sv-SE", { timeZone: TZ, weekday: "long", hour: "2-digit", minute: "2-digit" })}</div>
         </div>
       </div>
       <div class="clock" id="clock"></div>
@@ -189,10 +205,11 @@ function renderSnapshot(draw) {
   const status = r.allFinal ? "Slutresultat" : isLive(draw) ? "Live" : r.decided ? "Pågår" : "Inte startad";
   el.innerHTML = `<div class="card">
     <h2>${av(coupon.player, "sm")} ${esc(genitive(coupon.player))} kupong <span class="badge ${status === "Live" ? "live" : ""}">${status}</span></h2>
-    <p class="sub">${esc(draw.name)} · ${coupon.rows} rader</p>
+    <p class="sub">${esc(draw.name)} · ${num(coupon.rows)} rader</p>
     <div class="big-num">${r.correct}<small> rätt${r.allFinal ? "" : " just nu"}</small></div>
     <div class="dots">${r.per.map(({ hit, event: e }) => `<i class="${hit === true ? "ok" : hit === false ? "bad" : ""} ${e && !e.final && e.status !== "NotStarted" ? "live" : ""}"></i>`).join("")}</div>
-    <div class="hint">${r.allFinal ? (r.payout ? `🎉 Vinst ${kr(r.payout)}!` : "Ingen vinst den här gången.") : `Max möjligt: ${r.possible} rätt · ${r.decided}/13 avgjorda`}</div>
+    <div class="hint">${r.allFinal && draw.payouts?.length ? (r.payout ? `🎉 Vinst ${kr(r.payout)}!` : "Ingen vinst den här gången.") : `Max möjligt: ${r.possible} rätt · ${r.decided}/13 avgjorda`}</div>
+    ${(() => { const fc = showForecast(draw) && couponForecast(coupon, draw); return fc ? `<div class="hint">🔮 Slutar det så: ${fc.correct} rätt${fc.payout ? `, ca <b class="pos">${kr(fc.payout)}</b>` : ", ingen vinst"}</div>` : ""; })()}
     <a class="card-link" href="#kupongen">Följ kupongen →</a>
   </div>`;
 }
@@ -237,6 +254,56 @@ const gemHtml = (e, pick) => {
   return v.length ? `<span class="gem">💎 ${v.join("/")}</span>` : "";
 };
 
+// ---------- Gissad utdelning & behöver gå in ----------
+// Visas från spelstopp (eller första avspark) tills den officiella utdelningen finns.
+function showForecast(draw) {
+  if (draw.payouts?.length && draw.events.every((e) => e.final)) return false;
+  return new Date(draw.regCloseTime) <= Date.now() || draw.events.some((e) => e.status !== "NotStarted");
+}
+
+function forecastHtml(coupon, draw) {
+  const fc = couponForecast(coupon, draw);
+  if (!fc) return "";
+  const allDone = draw.events.every((e) => e.final);
+  const total = (k) => (fc.byK[k] ?? 0) * fc.levels[k].amount * (coupon.share ?? 1);
+  return `<div class="forecast">
+    <div class="fc-head">🔮 ${allDone ? "Gissad utdelning (officiell kommer snart)" : "Slutar det som det står nu"}</div>
+    <div class="fc-main">${fc.payout
+      ? `<b>${fc.correct} rätt</b> → ca <b class="pos">${kr(fc.payout)}</b>`
+      : `<b>${fc.correct} rätt</b> → ingen vinst${fc.correct >= 10 ? " (för låg utdelning)" : ""}`}</div>
+    <table class="fc-levels">
+      <tr><th></th><th>per rad</th><th>våra rader</th><th>summa</th></tr>
+      ${[13, 12, 11, 10].map((k) => `<tr class="${(fc.byK[k] ?? 0) ? "mine" : ""}">
+        <td>${k} rätt</td>
+        <td>${fc.levels[k].amount ? `~${kr(fc.levels[k].amount)}` : "0 kr"}</td>
+        <td>${coupon.reduced ? "–" : num(fc.byK[k] ?? 0)}</td>
+        <td>${!coupon.reduced && total(k) ? kr(total(k)) : "–"}</td>
+      </tr>`).join("")}
+    </table>
+    <p class="hint">${fc.assumed ? `${fc.assumed} ${fc.assumed === 1 ? "match har" : "matcher har"} inte startat och räknas som oddsens favorit. ` : ""}Gissat från omsättningen och hur folket har spelat – brukar hamna inom ±30 % för 10–12 rätt${coupon.share ? ", vår andel" : ""}.${coupon.reduced ? " Reducerat system: räknat på bästa raden." : ""}</p>
+  </div>`;
+}
+
+function needHtml(coupon, draw) {
+  const n = needList(coupon, draw);
+  if (!n.left) return "";
+  const score = (e) => `${e.score.h}–${e.score.a}`;
+  const item = (cls, { e, pick }, text) => `<li class="${cls}"><span class="n">${e.n}</span>
+    <div><b>${esc(e.home)} – ${esc(e.away)}</b> <span class="sc">${score(e)}</span><small>Du har ${esc(pick)} · ${text}</small></div></li>`;
+  const targets = n.targets.length
+    ? n.targets.map((t) => `<span class="chip ${t.ok ? "ok" : ""}"><b>${t.k} rätt</b>${t.ok ? " går in nu" : ` ${t.need} av ${n.left} kvar`}</span>`).join("")
+    : `<span class="chip dead">Inga vinstchanser kvar 😢</span>`;
+  return `<div class="need">
+    <div class="fc-head">🎯 Behöver gå in</div>
+    <p class="hint">${n.finalHits} rätt och ${n.finalMiss} fel klara · ${n.left} matcher kvar. Så många av dem måste gå in:</p>
+    <div class="chips">${targets}</div>
+    ${n.turn.length ? `<h3>🔄 Måste vända</h3><ul class="need-list">${n.turn.map((x) => item("turn", x, `${esc(x.need.team)} behöver ${x.need.n} mål`)).join("")}</ul>` : ""}
+    ${n.hold.length ? `<h3>😬 På gränsen</h3><ul class="need-list">${n.hold.map((x) => item("hold", x, "går in nu – ett mål kan förstöra")).join("")}</ul>` : ""}
+    ${n.safe.length ? `<p class="hint">✅ Går in med marginal: ${n.safe.map((x) => `${x.e.n}. ${esc(x.e.home)}`).join(", ")}</p>` : ""}
+    ${n.upcoming.length ? `<p class="hint">⏳ Inte startade: ${n.upcoming.map((x) => `${x.e.n}. ${esc(x.e.home)} (${esc(x.pick)})`).join(", ")}</p>` : ""}
+  </div>`;
+}
+
 function renderLive(draw) {
   const el = $("live");
   if (!draw) { el.innerHTML = `<div class="card"><h2>Kupongen</h2><div class="empty">Kunde inte hämta omgången från Svenska Spel.</div></div>`; return; }
@@ -262,7 +329,7 @@ function renderLive(draw) {
     const r = evaluate(coupon, draw);
     const live = isLive(draw);
     head = `<h2>${av(coupon.player, "sm")} ${esc(genitive(coupon.player))} kupong ${live ? '<span class="badge live">Live</span>' : r.allFinal ? '<span class="badge">Slut</span>' : ""}</h2>
-      <p class="sub">${esc(draw.name)} · ${coupon.rows} rader · ${kr(coupon.cost)}${coupon.share ? " · andel" : ""}</p>
+      <p class="sub">${esc(draw.name)} · ${num(coupon.rows)} rader · ${kr(coupon.cost)}${coupon.share ? " · andel" : ""}</p>
       ${r.allFinal && r.payout ? `<div class="banner">🎉 ${r.correct} rätt – vinst ${kr(r.payout)}${coupon.reduced ? " (ungefär)" : ""}!</div>` : ""}
       <div class="stats-row">
         <div class="stat ${r.correct >= 10 ? "good" : ""}"><b>${r.correct}</b><small>rätt${r.allFinal ? "" : " nu"}</small></div>
@@ -270,6 +337,7 @@ function renderLive(draw) {
         <div class="stat"><b>${r.decided}/13</b><small>avgjorda</small></div>
         <div class="stat ${r.payout ? "good" : ""}"><b>${r.allFinal ? kr(r.payout).replace(" kr", "") : "–"}</b><small>vinst kr</small></div>
       </div>
+      ${showForecast(draw) ? forecastHtml(coupon, draw) + needHtml(coupon, draw) : ""}
       ${r.rowsByCorrect ? `<p class="hint">Rader med 13/12/11/10 rätt: ${[13, 12, 11, 10].map((k) => r.rowsByCorrect[k] ?? 0).join(" / ")}${draw.payouts?.length ? ` · Utdelning: ${draw.payouts.map((p) => `${p.correct} rätt ${kr(p.amount)}`).join(", ")}` : ""}</p>` : ""}`;
     rows = r.per.map(({ pick, event: e, hit }, i) => `
       <li class="match ${hit === true ? "ok" : hit === false ? "bad" : ""}">
@@ -418,10 +486,10 @@ function renderSubmit(chosen) {
     if (!config.submit) return; // ingen nyckel uppsatt: länken till GitHub används
     ev.preventDefault();
     if (sending || sent || $("sendBtn").getAttribute("aria-disabled") === "true") return;
-    sending = true;
     const status = $("sendStatus"), btn = $("sendBtn");
     const code = savedCode() || prompt("Gängets kod:");
     if (!code) return;
+    sending = true;
     btn.setAttribute("aria-disabled", "true");
     status.textContent = "Skickar…";
     try {
@@ -461,37 +529,62 @@ function renderSubmit(chosen) {
 
 // ================= STATISTIK =================
 function renderStats(evals) {
-  const done = evals.filter((e) => e.r.allFinal);
+  const done = evals.filter((e) => e.r.allFinal).sort((a, b) => a.coupon.drawNumber - b.coupon.drawNumber);
+  const fmt = (v) => (v == null ? "–" : v.toLocaleString("sv-SE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+  const signed = (v) => (v == null ? "–" : `${v > 0 ? "+" : v < 0 ? "−" : "±"}${fmt(Math.abs(v))}`);
   const rows = config.players.map((p) => {
     const mine = done.filter((e) => e.coupon.player === p);
     const n = mine.length, sum = (f) => mine.reduce((s, e) => s + f(e), 0);
+    const withExp = mine.filter((e) => e.exp != null);
     return {
       p, n,
       avg: n ? sum((e) => e.r.correct) / n : null,
       best: n ? Math.max(...mine.map((e) => e.r.correct)) : null,
       spent: sum((e) => e.coupon.cost), won: sum((e) => e.r.payout),
-      hit: n ? Math.round((sum((e) => e.r.correct) / (n * 13)) * 100) : null,
+      wins: mine.filter((e) => e.r.payout > 0).length,
+      // Rätt över/under vad oddsen förväntade sig – tar hänsyn till hur mycket man garderat
+      vsOdds: withExp.length ? withExp.reduce((s, e) => s + e.r.correct - e.exp, 0) / withExp.length : null,
       spark: mine.slice(-12).map((e) => e.r.correct),
     };
-  }).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
+  }).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1) || (b.vsOdds ?? -99) - (a.vsOdds ?? -99));
+  // Delad placering vid lika snitt
+  rows.forEach((r, i) => { r.place = i && r.avg === rows[i - 1].avg ? rows[i - 1].place : i; });
   const medals = ["🥇", "🥈", "🥉"];
-  const fmt = (v) => (v == null ? "–" : v.toLocaleString("sv-SE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+
+  const tot = { spent: done.reduce((s, e) => s + e.coupon.cost, 0), won: done.reduce((s, e) => s + e.r.payout, 0) };
+  const best = done.reduce((b, e) => (!b || e.r.correct > b.r.correct ? e : b), null);
+  const biggest = done.reduce((b, e) => (e.r.payout > (b?.r.payout ?? 0) ? e : b), null);
+  const net = tot.won - tot.spent;
+  const short = (e) => esc((e.draw?.name ?? e.coupon.drawName ?? "").replace("Stryktipset ", "").replace(/^v\. \d{4}-/, "v. "));
+
   $("stats").innerHTML = `<div class="card">
+    <h2>Gänget totalt</h2>
+    <p class="sub">${done.length} avgjorda omgångar</p>
+    <div class="stats-row">
+      <div class="stat"><b>${kr(tot.spent).replace(" kr", "")}</b><small>insats kr</small></div>
+      <div class="stat ${tot.won ? "good" : ""}"><b>${kr(tot.won).replace(" kr", "")}</b><small>vinst kr</small></div>
+      <div class="stat"><b class="${net > 0 ? "pos" : net < 0 ? "neg" : ""}">${net > 0 ? "+" : ""}${kr(net).replace(" kr", "")}</b><small>netto kr</small></div>
+      <div class="stat"><b>${best ? best.r.correct : "–"}</b><small>bästa rätt</small></div>
+    </div>
+    ${best ? `<p class="hint">Bästa omgång: ${av(best.coupon.player, "sm")} ${esc(best.coupon.player)} ${best.r.correct} rätt (${short(best)})${biggest ? ` · Största vinst: ${esc(biggest.coupon.player)} ${kr(biggest.r.payout)} (${short(biggest)})` : ""}</p>` : ""}
+  </div>
+  <div class="card">
     <h2>Topplistan</h2>
-    <p class="sub">Snitt antal rätt per omgång · ${done.length} avgjorda omgångar</p>
+    <p class="sub">Snitt antal rätt per omgång</p>
     ${done.length ? "" : `<div class="empty" style="margin-bottom:12px"><span class="ico">🏆</span>Topplistan fylls på när första kupongen är avgjord.</div>`}
-    <div class="board">${rows.map((r, i) => {
+    <div class="board">${rows.map((r) => {
       const net = r.won - r.spent;
-      return `<div class="player ${r.n && i === 0 ? "first" : ""}">
+      return `<div class="player ${r.n && r.place === 0 ? "first" : ""}">
         ${av(r.p)}
         <div>
-          <div class="name">${esc(r.p)} ${r.n && i < 3 ? medals[i] : ""}</div>
-          <div class="facts">${r.n} omg · bästa ${r.best ?? "–"} · träff ${r.hit ?? "–"}% · netto <span class="${net > 0 ? "pos" : net < 0 ? "neg" : ""}">${net > 0 ? "+" : ""}${kr(net)}</span></div>
+          <div class="name">${esc(r.p)} ${r.n && r.place < 3 ? medals[r.place] : ""}</div>
+          <div class="facts">${r.n} omg · bästa ${r.best ?? "–"} · mot oddsen <span class="${r.vsOdds > 0 ? "pos" : r.vsOdds < 0 ? "neg" : ""}">${signed(r.vsOdds)}</span>${r.wins ? ` · ${r.wins} vinst${r.wins === 1 ? "" : "er"}` : ""} · netto <span class="${net > 0 ? "pos" : net < 0 ? "neg" : ""}">${net > 0 ? "+" : ""}${kr(net)}</span></div>
           ${r.spark.length ? `<div class="spark" style="--c:${esc(avatarOf(r.p).color)}">${r.spark.map((c) => `<i title="${c} rätt" style="height:${(c / 13) * 100}%"></i>`).join("")}</div>` : ""}
         </div>
         <div class="score-big"><b>${fmt(r.avg)}</b><small>snitt rätt</small></div>
       </div>`;
     }).join("")}</div>
+    <p class="hint"><b>Mot oddsen</b>: hur många fler (eller färre) rätt än oddsen förväntade sig för kupongens tecken, i snitt. Den som garderar mycket förväntas få fler rätt, så det här jämför lapparna mer rättvist än bara snittet.</p>
   </div>`;
 }
 
@@ -500,9 +593,9 @@ function renderHistory(evals) {
   $("history").innerHTML = `<div class="card">
     <h2>Historik</h2>
     <p class="sub">Alla inlagda kuponger</p>
-    ${list.length ? `<ul class="hist">${list.map(({ coupon: c, r, draw }) => `
+    ${list.length ? `<ul class="hist">${list.map(({ coupon: c, r, draw, exp }) => `
       <li>${av(c.player, "sm")}
-        <div><b>${esc((draw?.name ?? c.drawName ?? "").replace("Stryktipset ", ""))}</b><div class="hint">${esc(c.player)} · ${c.rows} rader · ${kr(c.cost)}${c.share ? " (andel)" : ""}</div></div>
+        <div><b>${esc((draw?.name ?? c.drawName ?? "").replace("Stryktipset ", ""))}</b><div class="hint">${esc(c.player)} · ${num(c.rows)} rader · ${kr(c.cost)}${c.share ? " (andel)" : ""}${exp != null ? ` · oddsen väntade ${exp.toLocaleString("sv-SE", { maximumFractionDigits: 1 })} rätt` : ""}</div></div>
         <div class="r">${r.correct}<small class="${r.payout > 0 ? "pos" : ""}">${r.allFinal ? (r.payout ? `+${kr(r.payout)}` : "rätt") : "live"}</small></div>
       </li>`).join("")}</ul>` : `<div class="empty"><span class="ico">📜</span>Inga kuponger inlagda än.</div>`}
   </div>`;
@@ -529,7 +622,7 @@ document.addEventListener("click", (ev) => {
 function render() {
   const evals = state.coupons.map((coupon) => {
     const draw = state.draws[coupon.drawNumber];
-    return { coupon, draw, r: evaluate(coupon, draw) };
+    return { coupon, draw, r: evaluate(coupon, draw), exp: expectedCorrect(coupon, draw) };
   });
   const current = pickCurrentDraw();
   renderHero(current);
@@ -546,14 +639,22 @@ function render() {
 }
 
 async function load() {
-  const bust = `?t=${Date.now()}`;
-  [config, state] = await Promise.all([
-    fetch(`config.json${bust}`).then((r) => r.json()),
-    fetch(`data/state.json${bust}`).then((r) => r.json()),
-  ]);
-  const current = render();
-  setTimeout(() => load().catch(console.error), isLive(current) ? 60e3 : 5 * 60e3);
+  let current = null;
+  try {
+    const bust = `?t=${Date.now()}`;
+    const get = (u) => fetch(u + bust).then((r) => { if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.json(); });
+    [config, state] = await Promise.all([get("config.json"), get("data/state.json")]);
+    current = render();
+  } catch (err) {
+    // T.ex. dålig täckning eller mitt i en publicering – försök igen snart i stället för att sluta uppdatera
+    console.error(err);
+    if (!state) $("updated").textContent = "Kunde inte ladda data – försöker igen…";
+  }
+  clearTimeout(load.t);
+  load.t = setTimeout(load, !current ? 30e3 : isLive(current) ? 60e3 : 5 * 60e3);
 }
+// Tillbaka till fliken (telefonen låst en stund): hämta direkt i stället för att vänta på nästa tick
+document.addEventListener("visibilitychange", () => { if (!document.hidden && state) load(); });
 
 // ---------- Låsskärm ----------
 async function unlock() {
