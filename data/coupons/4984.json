@@ -1,0 +1,30 @@
+{
+  "drawNumber": 4984,
+  "drawName": "Stryktipset v. 2026-51",
+  "player": "Fredrik",
+  "picks": [
+    "12",
+    "1",
+    "12",
+    "1",
+    "12",
+    "1",
+    "1",
+    "X",
+    "1",
+    "1X2",
+    "2",
+    "X",
+    "1X2"
+  ],
+  "rows": 72,
+  "fullSystemRows": 72,
+  "reduced": false,
+  "cost": 72,
+  "source": "manuell",
+  "screenshot": null,
+  "notes": null,
+  "issue": 6,
+  "submittedBy": "Widell98",
+  "createdAt": "2026-12-19T12:54:36.798Z"
+}
